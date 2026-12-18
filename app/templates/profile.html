@@ -6,7 +6,7 @@
 <div class="top-bar mb-4">
     <h1 class="page-title">My Profile</h1>
     <div class="top-bar-actions">
-        <a class="icon-button" href="{{ url_for('main.alerts') }}" aria-label="View alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></a>
+        {% include "_overdue_bell.html" %}
         <a class="user-profile" href="{{ url_for('main.profile') }}" aria-label="Open profile">
             <div class="user-avatar">{{ session.get("user_name", "U")[0] | upper }}</div>
             <div class="user-info">

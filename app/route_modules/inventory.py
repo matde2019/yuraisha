@@ -6,14 +6,23 @@ from flask import Response, flash, redirect, render_template, request, session, 
 from mysql.connector import Error
 
 from app.route_support import *
+from app.route_modules.usage import compute_usage_context
 
 def register_routes(main):
-    @main.route("/inventory")
+    @main.route("/inventory", methods=["GET", "POST"])
     @login_required
     def inventory():
         materials = []
         search = request.args.get("q", "").strip()
         status = request.args.get("status", "").strip()
+        usage_ctx = {
+            "oil": {"quantity": 0, "quantity_str": "0"},
+            "result": None,
+            "selected_ratio": {"label": "Box", "box_size_kg": 1.0, "units_per_box": 17, "package_label": "Plastic Packs", "box_label": "Empty Boxes"},
+            "selected_package_stock": {"quantity": 0, "quantity_str": "0", "label": "Plastic Packs"},
+            "selected_box_stock": {"quantity": 0, "quantity_str": "0", "label": "Empty Boxes"},
+            "input_values": {"oil": "0", "package": "0", "boxes": "0"},
+        }
         try:
             with db_cursor() as (connection, cursor):
                 query = "SELECT * FROM tbl_material WHERE 1=1"
@@ -37,6 +46,11 @@ def register_routes(main):
                     m["quantity"] = m["current_quantity"]
                     m["minimum_stock"] = m["low_stock_threshold"]
                     m["updated_at"] = m["last_updated"]
+                usage_ctx = compute_usage_context(
+                    cursor,
+                    form_data=request.form if request.method == "POST" else None,
+                    is_post=(request.method == "POST"),
+                )
         except Error:
             flash("Error loading inventory.", "danger")
         return render_template(
@@ -46,6 +60,7 @@ def register_routes(main):
             current_status=status,
             category_labels={},
             category_order=[],
+            **usage_ctx,
         )
     
     @main.route("/inventory/add", methods=["POST"])

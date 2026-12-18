@@ -1,0 +1,327 @@
+{% extends "base.html" %}
+
+{% block title %}Payment &amp; Receipts | Yuraisha Bright{% endblock %}
+
+{% block content %}
+<div class="top-bar mb-4">
+    <h1 class="page-title">Payment &amp; Receipts</h1>
+    <div class="top-bar-actions">
+        {% include "_cpo_ticker.html" %}
+        <form method="GET" action="{{ url_for('main.payments') }}" class="search-bar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" name="q" value="{{ current_search }}" placeholder="Search TX ID, client, ref...">
+        </form>
+        {% include "_overdue_bell.html" %}
+        <a class="user-profile" href="{{ url_for('main.profile') }}" aria-label="Open profile">
+            <div class="user-avatar" style="width: 32px; height: 32px; font-size: 14px;">{{ session.get("user_name",
+                "U")[0] | upper }}</div>
+            <div class="user-info">
+                <span class="user-name" style="font-size: 13px;">{{ session.get("user_name", "User") }}</span>
+            </div>
+        </a>
+    </div>
+</div>
+
+{% include "_sales_billing_tabs.html" %}
+
+<div class="row g-4 mb-4">
+    <!-- Company Payment QR & Bank Details Card -->
+    <div class="col-lg-5">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body d-flex flex-column">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div>
+                        <h5 class="fw-bold mb-1">Company Payment QR &amp; Bank Details</h5>
+                        <p class="text-muted mb-0" style="font-size: 13px;">Official Yuraisha Bright Sdn. Bhd. payment
+                            details</p>
+                    </div>
+                    {% if session.get("user_role") == "admin" %}
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal"
+                        data-bs-target="#companyPaymentModal">
+                        Update Details
+                    </button>
+                    {% endif %}
+                </div>
+
+                <div class="text-center p-3 mb-3 rounded"
+                    style="background: var(--bg-subtle, #f8fafc); border: 1px dashed #cbd5e1;">
+                    {% if company_info.qr_image_path %}
+                    <img src="{{ url_for('static', filename=company_info.qr_image_path) }}"
+                        alt="Company Payment QR Code" class="img-fluid rounded"
+                        style="max-height: 210px; object-fit: contain;">
+                    {% else %}
+                    <div class="text-muted py-4" style="font-size: 13px;">
+                        No Payment QR Code uploaded yet.{% if session.get("user_role") == "admin" %} Click "Update
+                        Details" to upload.{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="mb-3" style="font-size: 14px;">
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-muted">Bank Name</span>
+                        <span class="fw-semibold">{{ company_info.bank_name or '-' }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-muted">Account Name</span>
+                        <span class="fw-semibold">{{ company_info.account_name or '-' }}</span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span class="text-muted">Account Number</span>
+                        <span class="fw-bold">{{ company_info.account_number or '-' }}</span>
+                    </div>
+                </div>
+
+                <div class="mt-auto d-flex gap-2 flex-wrap">
+                    {% if company_info.qr_image_path %}
+                    <a href="{{ url_for('static', filename=company_info.qr_image_path) }}"
+                        download="Yuraisha-Bright-Payment-QR" class="btn btn-sm btn-primary fw-semibold flex-fill">
+                        Download QR
+                    </a>
+                    {% endif %}
+                    <button type="button" id="copyPaymentDetailsBtn"
+                        class="btn btn-sm btn-outline-secondary fw-semibold flex-fill" onclick="copyPaymentDetails()">
+                        Copy Payment Details
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Upload Payment Receipt Form -->
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body">
+                <h5 class="fw-bold mb-1">Upload Payment Receipt</h5>
+                <p class="text-muted mb-3" style="font-size: 13px;">Attach online transfer or QR Pay proof to a
+                    transaction.</p>
+
+                <form method="POST" action="{{ url_for('main.payments_upload_receipt') }}"
+                    enctype="multipart/form-data">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" style="font-size: 13px;">Transaction ID (TX
+                                ID)</label>
+                            <select name="transaction_id" class="form-select" required>
+                                <option value="">Select transaction...</option>
+                                {% for tx in transactions %}
+                                <option value="{{ tx.transaction_id }}">
+                                    TRX-{{ tx.transaction_id }} &mdash; {{ tx.client_name }} (RM {{
+                                    "%.2f"|format(tx.transaction_amount or 0) }} &middot; {{ tx.transaction_status|title
+                                    }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" style="font-size: 13px;">Payment Date</label>
+                            <input type="date" name="payment_date" class="form-control" value="{{ today_str }}"
+                                required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" style="font-size: 13px;">Reference Number</label>
+                            <input type="text" name="reference_number" class="form-control"
+                                placeholder="e.g. REF-20261202-001" maxlength="100" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold" style="font-size: 13px;">Payment Method</label>
+                            <select name="payment_method" class="form-select" required>
+                                <option value="Online Transfer">Online Transfer</option>
+                                <option value="QR Pay">QR Pay</option>
+                                <option value="Cash">Cash</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold" style="font-size: 13px;">Receipt File (Image or
+                                PDF)</label>
+                            <input type="file" name="receipt_file" class="form-control"
+                                accept=".png,.jpg,.jpeg,.webp,.pdf" required>
+                        </div>
+                        <div class="col-12 d-flex justify-content-end">
+                            <button type="submit" class="btn btn-primary fw-semibold px-4">Upload Receipt</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Online Transaction & Receipt Vault -->
+<div class="card shadow-sm border-0">
+    <div class="card-body pb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h5 class="fw-bold mb-0">Online Transaction &amp; Receipt Vault</h5>
+            <p class="text-muted mb-0" style="font-size: 13px;">Searchable archive of uploaded payment proofs.</p>
+        </div>
+        <span class="text-muted" style="font-size: 13px;">{{ receipts|length }} receipt{{ '' if receipts|length == 1
+            else 's' }}</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>TX ID</th>
+                    <th>Client / Supplier</th>
+                    <th>Payment Date</th>
+                    <th>Reference No.</th>
+                    <th>Method</th>
+                    <th>Amount Paid</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in receipts %}
+                <tr>
+                    <td class="fw-semibold">TRX-{{ r.transaction_id }}</td>
+                    <td>{{ r.client_name or '-' }}</td>
+                    <td>{{ r.payment_date }}</td>
+                    <td><code>{{ r.reference_number }}</code></td>
+                    <td>{{ r.payment_method }}</td>
+                    <td class="fw-semibold">RM {{ "{:,.2f}".format(r.amount_paid or 0) }}</td>
+                    <td>
+                        {% if r.is_verified and r.transaction_status == 'completed' %}
+                        <span class="badge bg-success">Verified &amp; Settled</span>
+                        {% elif r.is_verified %}
+                        <span class="badge bg-info text-dark">Verified</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark">Pending Verification</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                onclick="openReceiptPreview('{{ url_for('static', filename=r.receipt_file_path) }}', '{{ r.receipt_file_name|e }}', 'TRX-{{ r.transaction_id }}')">
+                                Preview
+                            </button>
+                            {% if session.get("user_role") in ("admin", "manager") and (not r.is_verified or
+                            r.transaction_status != 'completed') %}
+                            <form method="POST"
+                                action="{{ url_for('main.payments_verify_receipt', receipt_id=r.receipt_id) }}"
+                                class="m-0">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-success fw-semibold">
+                                    Verify &amp; Mark Transaction Completed
+                                </button>
+                            </form>
+                            {% endif %}
+                            {% if session.get("user_role") in ("admin", "manager") %}
+                            <form method="POST"
+                                action="{{ url_for('main.payments_delete_receipt', receipt_id=r.receipt_id) }}"
+                                class="m-0"
+                                onsubmit="return confirm('Delete this payment receipt for TRX-{{ r.transaction_id }}?');">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold">
+                                    Delete
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">No payment receipts uploaded yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if session.get("user_role") == "admin" %}
+<!-- Update Company Payment Info Modal -->
+<div class="modal fade" id="companyPaymentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" action="{{ url_for('main.payments_update_company_info') }}"
+                enctype="multipart/form-data">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-header">
+                    <h5 class="modal-title">Update Company Payment Details</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Bank Name</label>
+                        <input type="text" name="bank_name" class="form-control" value="{{ company_info.bank_name }}"
+                            required maxlength="100">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Account Name</label>
+                        <input type="text" name="account_name" class="form-control"
+                            value="{{ company_info.account_name }}" required maxlength="150">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Account Number</label>
+                        <input type="text" name="account_number" class="form-control"
+                            value="{{ company_info.account_number }}" required maxlength="60">
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold">Payment QR Code Image (PNG/JPG/WEBP)</label>
+                        <input type="file" name="qr_image" class="form-control" accept=".png,.jpg,.jpeg,.webp">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary fw-semibold">Save Details</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Receipt Preview Modal -->
+<div class="modal fade" id="receiptPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="receiptPreviewTitle">Receipt Preview</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body text-center" id="receiptPreviewBody"></div>
+            <div class="modal-footer">
+                <a id="receiptDownloadLink" href="#" download class="btn btn-outline-primary">Download File</a>
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function copyPaymentDetails() {
+        const text = [
+            "Yuraisha Bright Sdn. Bhd. Payment Details",
+            "Bank: {{ company_info.bank_name|default('-') }}",
+            "Account Name: {{ company_info.account_name|default('-') }}",
+            "Account Number: {{ company_info.account_number|default('-') }}"
+        ].join("\n");
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.getElementById('copyPaymentDetailsBtn');
+            if (btn) {
+                const orig = btn.textContent;
+                btn.textContent = 'Copied!';
+                setTimeout(() => { btn.textContent = orig; }, 1800);
+            }
+        });
+    }
+
+    function openReceiptPreview(fileUrl, fileName, txLabel) {
+        document.getElementById('receiptPreviewTitle').textContent = `Receipt Preview (${txLabel}) - ${fileName}`;
+        document.getElementById('receiptDownloadLink').href = fileUrl;
+        const body = document.getElementById('receiptPreviewBody');
+        if (fileUrl.toLowerCase().endsWith('.pdf')) {
+            body.innerHTML = `<iframe src="${fileUrl}" style="width: 100%; height: 500px; border: none;"></iframe>`;
+        } else {
+            body.innerHTML = `<img src="${fileUrl}" alt="${fileName}" class="img-fluid rounded" style="max-height: 520px;">`;
+        }
+        new bootstrap.Modal(document.getElementById('receiptPreviewModal')).show();
+    }
+</script>
+{% endblock %}

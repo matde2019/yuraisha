@@ -1,28 +1,225 @@
-from datetime import date, datetime, timedelta
+from calendar import month_abbr
+from datetime import date, datetime
 import csv
 import io
 
-from flask import Response, flash, redirect, render_template, request, session, url_for
+from flask import Response, flash, redirect, render_template, request, url_for
 from mysql.connector import Error
 
 from app.route_support import *
 
-REPORT_TYPES = {"inventory", "delivery", "transaction"}
+REPORT_TYPES = {"inventory", "delivery", "transaction", "subsidy"}
+
+
+def _linear_regression_series(values):
+    """Return (fitted_values, next_period_forecast, slope) for y = m*x + c."""
+    n = len(values)
+    if n == 0:
+        return [], 0.0, 0.0
+    if n == 1:
+        val = max(0.0, float(values[0]))
+        return [round(val, 2)], round(val, 2), 0.0
+
+    xs = list(range(n))
+    mean_x = sum(xs) / n
+    mean_y = sum(values) / n
+    denom = sum((x - mean_x) ** 2 for x in xs)
+    slope = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, values)) / denom if denom else 0.0
+    intercept = mean_y - slope * mean_x
+
+    fitted = [round(max(0.0, slope * x + intercept), 2) for x in xs]
+    forecast_next = round(max(0.0, slope * n + intercept), 2)
+    return fitted, forecast_next, round(slope, 2)
+
+
+def _build_regression_analytics(cursor, start="", end=""):
+    """Aggregate monthly completed sales & expenses and compute linear regression trendlines."""
+    query = """
+        SELECT YEAR(transaction_date) AS yr,
+               MONTH(transaction_date) AS mo,
+               COALESCE(SUM(CASE WHEN COALESCE(transaction_type, 'sale') = 'sale' AND transaction_status = 'completed' THEN transaction_amount ELSE 0 END), 0) AS money_in,
+               COALESCE(SUM(CASE WHEN transaction_type = 'purchase' AND transaction_status = 'completed' THEN transaction_amount ELSE 0 END), 0) AS money_out
+        FROM tbl_client_transaction
+        WHERE transaction_date IS NOT NULL
+    """
+    params = []
+    if start:
+        query += " AND transaction_date >= %s"
+        params.append(start)
+    if end:
+        query += " AND transaction_date <= %s"
+        params.append(end)
+    query += " GROUP BY YEAR(transaction_date), MONTH(transaction_date) ORDER BY yr ASC, mo ASC"
+    cursor.execute(query, params)
+    rows = cursor.fetchall()
+
+    if not rows:
+        today = date.today()
+        labels = [f"{month_abbr[m]} {today.year}" for m in range(1, 13)]
+        zeros = [0.0] * 12
+        return {
+            "labels": labels,
+            "sales_actual": zeros,
+            "expenses_actual": zeros,
+            "sales_trend": zeros,
+            "expenses_trend": zeros,
+            "forecast_label": "Next Month",
+            "forecast_sales": 0.0,
+            "forecast_expenses": 0.0,
+            "sales_slope": 0.0,
+            "expenses_slope": 0.0,
+            "has_data": False,
+        }
+
+    # Build continuous monthly timeline from first recorded month to last recorded month
+    first_yr, first_mo = int(rows[0]["yr"]), int(rows[0]["mo"])
+    last_yr, last_mo = int(rows[-1]["yr"]), int(rows[-1]["mo"])
+    data_map = {
+        (int(r["yr"]), int(r["mo"])): (float(r["money_in"] or 0), float(r["money_out"] or 0))
+        for r in rows
+    }
+
+    labels, sales_actual, expenses_actual = [], [], []
+    cur_yr, cur_mo = first_yr, first_mo
+    while (cur_yr, cur_mo) <= (last_yr, last_mo):
+        mi, mo = data_map.get((cur_yr, cur_mo), (0.0, 0.0))
+        labels.append(f"{month_abbr[cur_mo]} {cur_yr}")
+        sales_actual.append(round(mi, 2))
+        expenses_actual.append(round(mo, 2))
+        if cur_mo == 12:
+            cur_yr += 1
+            cur_mo = 1
+        else:
+            cur_mo += 1
+
+    sales_trend, forecast_sales, sales_slope = _linear_regression_series(sales_actual)
+    expenses_trend, forecast_expenses, expenses_slope = _linear_regression_series(expenses_actual)
+
+    next_mo = 1 if last_mo == 12 else last_mo + 1
+    next_yr = last_yr + 1 if last_mo == 12 else last_yr
+    forecast_label = f"{month_abbr[next_mo]} {next_yr}"
+
+    return {
+        "labels": labels,
+        "sales_actual": sales_actual,
+        "expenses_actual": expenses_actual,
+        "sales_trend": sales_trend,
+        "expenses_trend": expenses_trend,
+        "forecast_label": forecast_label,
+        "forecast_sales": forecast_sales,
+        "forecast_expenses": forecast_expenses,
+        "sales_slope": sales_slope,
+        "expenses_slope": expenses_slope,
+        "has_data": True,
+    }
+
+
+def _default_summary(today=None):
+    today = today or date.today()
+    return {
+        "total_sales": 0.0,
+        "total_expenses": 0.0,
+        "net_profit": 0.0,
+        "pending_sales": 0.0,
+        "sales_count": 0,
+        "purchase_count": 0,
+        "subsidy_year": today.year,
+        "subsidy_paid_count": 0,
+        "subsidy_overdue_count": 0,
+        "subsidy_status_note": "All due months paid",
+        "subsidy_months": [],
+        "regression": {
+            "labels": [],
+            "sales_actual": [],
+            "expenses_actual": [],
+            "sales_trend": [],
+            "expenses_trend": [],
+            "forecast_label": "Next Month",
+            "forecast_sales": 0.0,
+            "forecast_expenses": 0.0,
+            "sales_slope": 0.0,
+            "expenses_slope": 0.0,
+            "has_data": False,
+        },
+    }
+
 
 def register_routes(main):
     def report_date_filters():
         report_type = request.args.get("type", "inventory")
         if report_type not in REPORT_TYPES:
             report_type = "inventory"
-        start = request.args.get("start", "")
-        end = request.args.get("end", "")
+        start = request.args.get("start", "").strip()
+        end = request.args.get("end", "").strip()
         return report_type, start, end
+
+    def compute_report_summary(cursor, connection, start="", end=""):
+        ensure_transaction_columns(cursor, connection)
+        tx_query = """
+            SELECT
+                COALESCE(SUM(CASE WHEN COALESCE(transaction_type, 'sale') = 'sale' AND transaction_status = 'completed' THEN transaction_amount ELSE 0 END), 0) AS total_sales,
+                COALESCE(SUM(CASE WHEN transaction_type = 'purchase' AND transaction_status = 'completed' THEN transaction_amount ELSE 0 END), 0) AS total_expenses,
+                COALESCE(SUM(CASE WHEN COALESCE(transaction_type, 'sale') = 'sale' AND transaction_status = 'pending' THEN transaction_amount ELSE 0 END), 0) AS pending_sales,
+                COALESCE(SUM(CASE WHEN COALESCE(transaction_type, 'sale') = 'sale' THEN 1 ELSE 0 END), 0) AS sales_count,
+                COALESCE(SUM(CASE WHEN transaction_type = 'purchase' THEN 1 ELSE 0 END), 0) AS purchase_count
+            FROM tbl_client_transaction
+            WHERE 1=1
+        """
+        params = []
+        if start:
+            tx_query += " AND transaction_date >= %s"
+            params.append(start)
+        if end:
+            tx_query += " AND transaction_date <= %s"
+            params.append(end)
+        cursor.execute(tx_query, params)
+        tx_row = cursor.fetchone() or {}
+
+        total_sales = float(tx_row.get("total_sales") or 0)
+        total_expenses = float(tx_row.get("total_expenses") or 0)
+        net_profit = total_sales - total_expenses
+        pending_sales = float(tx_row.get("pending_sales") or 0)
+
+        today = date.today()
+        subsidy_year = today.year
+        for raw_date in (end, start):
+            if raw_date:
+                try:
+                    subsidy_year = datetime.strptime(raw_date, "%Y-%m-%d").year
+                    break
+                except ValueError:
+                    pass
+
+        subsidy_months, paid_count, overdue_months = build_subsidy_tracker(
+            cursor, connection, subsidy_year, today=today
+        )
+        max_overdue = max(overdue_months, key=lambda m: m["delay_months"], default=None)
+        subsidy_status_note = max_overdue["delay_message"] if max_overdue else "All due months paid"
+        regression = _build_regression_analytics(cursor, start, end)
+
+        return {
+            "total_sales": total_sales,
+            "total_expenses": total_expenses,
+            "net_profit": net_profit,
+            "pending_sales": pending_sales,
+            "sales_count": int(tx_row.get("sales_count") or 0),
+            "purchase_count": int(tx_row.get("purchase_count") or 0),
+            "subsidy_year": subsidy_year,
+            "subsidy_paid_count": paid_count,
+            "subsidy_overdue_count": len(overdue_months),
+            "subsidy_status_note": subsidy_status_note,
+            "subsidy_months": subsidy_months,
+            "regression": regression,
+        }
     
     def build_report(report_type, start="", end=""):
         rows = []
         columns = []
         title = ""
+        summary = _default_summary()
         with db_cursor() as (connection, cursor):
+            summary = compute_report_summary(cursor, connection, start, end)
+
             if report_type == "inventory":
                 title = "Inventory Report"
                 columns = ["ID", "Material Name", "Current Quantity", "Low Stock Threshold", "Last Updated"]
@@ -56,10 +253,10 @@ def register_routes(main):
                 """
                 params = []
                 if start:
-                    query += " AND d.expected_arrival >= %s"
+                    query += " AND DATE(d.expected_arrival) >= %s"
                     params.append(start)
                 if end:
-                    query += " AND d.expected_arrival <= %s"
+                    query += " AND DATE(d.expected_arrival) <= %s"
                     params.append(end)
                 query += " ORDER BY d.expected_arrival DESC"
                 cursor.execute(query, params)
@@ -75,20 +272,36 @@ def register_routes(main):
                     ]
                     for row in cursor.fetchall()
                 ]
+            elif report_type == "subsidy":
+                title = f"Government Subsidy Report ({summary['subsidy_year']})"
+                columns = ["Month", "Year", "Status", "Delay Alert"]
+                rows = [
+                    [
+                        m["full_name"],
+                        summary["subsidy_year"],
+                        m["status"].title(),
+                        m["delay_message"] or "On Track",
+                    ]
+                    for m in summary["subsidy_months"]
+                ]
             else:
+                ensure_transaction_columns(cursor, connection)
                 title = "Transaction Report"
                 columns = [
                     "Transaction ID",
-                    "Client Name",
-                    "Quantity Sold (Boxes)",
-                    "Amount",
-                    "Transaction Status",
-                    "Transaction Date",
-                    "Recorded By"
+                    "Type",
+                    "Client / Supplier",
+                    "Item / Description",
+                    "Quantity",
+                    "Amount (RM)",
+                    "Status",
+                    "Date",
+                    "Recorded By",
                 ]
                 query = """
-                    SELECT t.transaction_id, t.client_name, t.quantity_sold, t.transaction_amount,
-                           t.transaction_status, t.transaction_date, u.employee_name
+                    SELECT t.transaction_id, t.transaction_type, t.client_name, t.item_description,
+                           t.quantity_sold, t.quantity_value, t.quantity_unit,
+                           t.transaction_amount, t.transaction_status, t.transaction_date, u.employee_name
                     FROM tbl_client_transaction t
                     LEFT JOIN tbl_user u ON t.user_id = u.user_id
                     WHERE 1=1
@@ -100,21 +313,32 @@ def register_routes(main):
                 if end:
                     query += " AND t.transaction_date <= %s"
                     params.append(end)
-                query += " ORDER BY t.transaction_date DESC"
+                query += " ORDER BY t.transaction_date DESC, t.transaction_id DESC"
                 cursor.execute(query, params)
-                rows = [
-                    [
+                rows = []
+                for row in cursor.fetchall():
+                    tx_type = row.get("transaction_type") or "sale"
+                    type_label = "Client Sale" if tx_type == "sale" else "Supplier Purchase"
+                    if tx_type == "sale":
+                        item_label = row.get("item_description") or "Finished Oil Boxes"
+                        qty_label = f"{row['quantity_sold']} boxes"
+                    else:
+                        item_label = row.get("item_description") or ""
+                        qty_val = row.get("quantity_value") if row.get("quantity_value") is not None else 0
+                        qty_unit = row.get("quantity_unit") or ""
+                        qty_label = f"{qty_val} {qty_unit}".strip()
+                    rows.append([
                         row["transaction_id"],
+                        type_label,
                         row["client_name"],
-                        row["quantity_sold"],
-                        row["transaction_amount"],
+                        item_label,
+                        qty_label,
+                        f"{float(row['transaction_amount']):.2f}",
                         row["transaction_status"],
                         row["transaction_date"],
                         row["employee_name"],
-                    ]
-                    for row in cursor.fetchall()
-                ]
-        return title, columns, rows
+                    ])
+        return title, columns, rows, summary
     
     @main.route("/reports")
     @role_required("admin", "manager")
@@ -123,8 +347,9 @@ def register_routes(main):
         title = "Report"
         columns = []
         rows = []
+        summary = _default_summary()
         try:
-            title, columns, rows = build_report(report_type, start, end)
+            title, columns, rows, summary = build_report(report_type, start, end)
         except Error:
             flash("Could not generate report.", "danger")
         return render_template(
@@ -133,6 +358,7 @@ def register_routes(main):
             report_title=title,
             columns=columns,
             rows=rows,
+            summary=summary,
             start=start,
             end=end,
         )
@@ -142,7 +368,7 @@ def register_routes(main):
     def reports_export():
         report_type, start, end = report_date_filters()
         try:
-            title, columns, rows = build_report(report_type, start, end)
+            title, columns, rows, summary = build_report(report_type, start, end)
         except Error:
             flash("Could not export report.", "danger")
             return redirect(url_for("main.reports"))
@@ -150,8 +376,19 @@ def register_routes(main):
         output = io.StringIO()
         writer = csv.writer(output)
         writer.writerow([title])
+        if start or end:
+            writer.writerow(["Date Range", f"{start or 'Start'} to {end or 'Present'}"])
         writer.writerow(columns)
         writer.writerows(rows)
+        writer.writerow([])
+        writer.writerow(["Summary Totals"])
+        writer.writerow(["Total Client Sales (RM)", f"{summary['total_sales']:.2f}"])
+        writer.writerow(["Total Supplier Expenses (RM)", f"{summary['total_expenses']:.2f}"])
+        writer.writerow(["Net Profit (RM)", f"{summary['net_profit']:.2f}"])
+        writer.writerow([
+            f"Subsidy Status ({summary['subsidy_year']})",
+            f"{summary['subsidy_paid_count']}/12 Paid ({summary['subsidy_status_note']})",
+        ])
         filename = f"{report_type}_report_{date.today().isoformat()}.csv"
         return Response(
             output.getvalue(),

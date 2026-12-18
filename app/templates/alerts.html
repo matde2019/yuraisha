@@ -6,6 +6,7 @@
 <div class="top-bar mb-4">
     <h1 class="page-title">Alerts and Notifications</h1>
     <div class="top-bar-actions">
+        {% include "_overdue_bell.html" %}
         <a class="user-profile" href="{{ url_for('main.profile') }}" aria-label="Open profile">
             <div class="user-avatar">{{ session.get("user_name", "U")[0] | upper }}</div>
             <div class="user-info">
@@ -19,9 +20,9 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h2 class="fw-bold mb-1" style="font-size: 28px;">System Alerts</h2>
-        <p class="text-muted mb-0">Low stock levels and delayed supplier deliveries are generated automatically.</p>
+        <p class="text-muted mb-0">Overdue client payments, low stock levels, delayed deliveries, and overdue government subsidies.</p>
     </div>
-    <form method="POST" action="{{ url_for('main.alerts_mark_all_read') }}">
+    <form method="POST" action="{{ url_for('main.alerts_mark_all_read') }}" data-alert-mark-all-form>
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <button class="app-btn app-btn-outline py-1 px-3" type="submit">Mark all as read</button>
     </form>
@@ -32,15 +33,16 @@
         <div class="card shadow-sm">
             <div class="card-body">
                 <div class="alert-unread-summary">
-                    <span>{{ unread_alerts_count }}</span>
+                    <span data-unread-summary-count>{{ unread_alerts_count }}</span>
                     <strong>Unread notifications</strong>
                 </div>
                 <h6 class="text-muted fw-bold mb-3" style="font-size: 11px; text-transform: uppercase;">Categories</h6>
                 <div class="d-flex flex-column gap-2">
                     <a class="btn text-start {% if not current_type %}app-btn-primary{% else %}btn-light border{% endif %}" href="{{ url_for('main.alerts') }}">All Alerts</a>
+                    <a class="btn text-start {% if current_type == 'overdue_payment' %}app-btn-primary{% else %}btn-light border{% endif %}" href="{{ url_for('main.alerts', type='overdue_payment') }}">Overdue Payments</a>
                     <a class="btn text-start {% if current_type == 'low_stock' %}app-btn-primary{% else %}btn-light border{% endif %}" href="{{ url_for('main.alerts', type='low_stock') }}">Low Stock</a>
                     <a class="btn text-start {% if current_type == 'delayed_delivery' %}app-btn-primary{% else %}btn-light border{% endif %}" href="{{ url_for('main.alerts', type='delayed_delivery') }}">Delayed Deliveries</a>
-                    <a class="btn text-start {% if current_type == 'general' %}app-btn-primary{% else %}btn-light border{% endif %}" href="{{ url_for('main.alerts', type='general') }}">General</a>
+                    <a class="btn text-start {% if current_type == 'overdue_subsidy' %}app-btn-primary{% else %}btn-light border{% endif %}" href="{{ url_for('main.alerts', type='overdue_subsidy') }}">Overdue Subsidies</a>
                 </div>
             </div>
         </div>
@@ -48,26 +50,47 @@
 
     <div class="col-md-8 col-lg-9">
         {% for alert in alerts %}
-        <div class="alert-list-item {% if alert.type == 'low_stock' %}priority-high{% elif alert.type == 'delayed_delivery' %}priority-medium{% else %}priority-low{% endif %} {% if alert.is_read %}alert-read{% endif %}">
-            <div class="alert-icon-container {% if alert.type == 'low_stock' %}icon-red{% elif alert.type == 'delayed_delivery' %}icon-orange{% else %}icon-blue{% endif %}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+        <div class="alert-list-item {% if alert.type in ['low_stock', 'overdue_payment', 'overdue_subsidy'] %}priority-high{% elif alert.type == 'delayed_delivery' %}priority-medium{% else %}priority-low{% endif %} {% if alert.is_read %}alert-read{% endif %}" data-alert-item="{{ alert.id }}">
+            <div class="alert-icon-container {% if alert.type in ['low_stock', 'overdue_payment', 'overdue_subsidy'] %}icon-red{% elif alert.type == 'delayed_delivery' %}icon-orange{% else %}icon-blue{% endif %}">
+                {% if alert.type == 'overdue_payment' %}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"></rect><circle cx="12" cy="12" r="3"></circle></svg>
+                {% elif alert.type == 'low_stock' %}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                {% elif alert.type == 'delayed_delivery' %}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                {% else %}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                {% endif %}
             </div>
             <div class="alert-content">
                 <div class="alert-header">
                     <div>
                         <span class="badge {% if alert.is_read %}bg-secondary{% else %}bg-primary{% endif %}">{{ "Read" if alert.is_read else "New" }}</span>
-                        <span class="text-muted ms-2">{{ alert.type|replace("_", " ")|title }}</span>
+                        <span class="text-muted ms-2">{{ alert.category_label }}</span>
                     </div>
-                    <span class="text-muted">{{ alert.created_at }}</span>
+                    <span class="text-muted">{{ alert.created_at.strftime('%Y-%m-%d %H:%M') if alert.created_at else '' }}</span>
                 </div>
                 <h4 class="alert-title">{{ alert.title }}</h4>
                 <p class="alert-desc">{{ alert.message }}</p>
-                {% if not alert.is_read %}
-                <form method="POST" action="{{ url_for('main.alert_mark_read', notification_id=alert.id) }}">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn btn-sm btn-light border" type="submit">Mark as read</button>
-                </form>
-                {% endif %}
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <a href="{{ alert.link_url }}" class="btn btn-sm btn-outline-primary">{{ alert.link_label }}</a>
+                    {% if alert.remind_data %}
+                    <button type="button"
+                            class="btn btn-sm btn-warning fw-semibold remind-client-btn"
+                            data-bs-toggle="modal"
+                            data-bs-target="#remindClientModal"
+                            data-client="{{ alert.remind_data.client }}"
+                            data-tx-id="{{ alert.remind_data.tx_id }}"
+                            data-amount="{{ alert.remind_data.amount }}"
+                            data-days="{{ alert.remind_data.days }}">Remind Client</button>
+                    {% endif %}
+                    {% if not alert.is_read %}
+                    <form method="POST" action="{{ url_for('main.alert_mark_read', notification_id=alert.id) }}" data-alert-mark-read-form>
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-light border" type="submit">Mark as read</button>
+                    </form>
+                    {% endif %}
+                </div>
             </div>
         </div>
         {% else %}

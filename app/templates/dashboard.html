@@ -6,13 +6,19 @@
 <div class="top-bar mb-4">
     <h1 class="page-title">Inventory Management</h1>
     <div class="top-bar-actions">
+        {% include "_cpo_ticker.html" %}
         <div class="search-bar">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-            <input type="text" placeholder="Search inventory..." onkeydown="if(event.key==='Enter'){window.location='{{ url_for('main.inventory') }}?q=' + encodeURIComponent(this.value);}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" placeholder="Search inventory..."
+                onkeydown="if(event.key==='Enter'){window.location='{{ url_for('main.inventory') }}?q=' + encodeURIComponent(this.value);}">
         </div>
-        <a class="icon-button" href="{{ url_for('main.alerts') }}" aria-label="View notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></a>
+        {% include "_overdue_bell.html" %}
         <a class="user-profile" href="{{ url_for('main.profile') }}" aria-label="Open profile">
-            <div class="user-avatar" style="width: 32px; height: 32px; font-size: 14px;">{{ session.get("user_name", "U")[0] | upper }}</div>
+            <div class="user-avatar" style="width: 32px; height: 32px; font-size: 14px;">{{ session.get("user_name",
+                "U")[0] | upper }}</div>
             <div class="user-info">
                 <span class="user-name" style="font-size: 13px;">{{ session.get("user_name", "User") }}</span>
             </div>
@@ -20,220 +26,688 @@
     </div>
 </div>
 
+{% if overdue_sales_count > 0 %}
+<div class="d-flex justify-content-between align-items-center mb-4 px-3 py-2 shadow-sm"
+    style="background-color: #fef3c7; border: 1px solid #f59e0b; border-radius: 10px; color: #78350f;">
+    <div class="d-flex align-items-center gap-2" style="font-size: 14px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2"
+            style="width: 18px; height: 18px; flex-shrink: 0;">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+            <line x1="12" y1="9" x2="12" y2="13"></line>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+        </svg>
+        <span>
+            <strong>Overdue Client Payments Alert:</strong>
+            {{ overdue_sales_count }} pending client {{ 'sale is' if overdue_sales_count == 1 else 'sales are' }}
+            overdue, totaling
+            <strong>RM {{ overdue_sales_total }}</strong>.
+        </span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <a href="{{ url_for('main.alerts', type='overdue_payment') }}" class="btn btn-sm fw-semibold"
+            style="color: #92400e; text-decoration: underline;">View Alerts</a>
+        <a href="{{ url_for('main.transactions', type='sale', status='pending') }}"
+            class="btn btn-sm fw-bold text-white"
+            style="background-color: #d97706; border-radius: 6px; padding: 5px 12px;">View Overdue Sales</a>
+    </div>
+</div>
+{% endif %}
+
+<!-- 3x2 Widget Grid -->
 <div class="row g-4 mb-4">
-    <div class="col-md-6 col-lg-3">
-        <div class="stat-card">
+    <!-- Row 1, Left: Current CPO Price -->
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100" style="border-radius: 14px; background: #fff; border: 1px solid #e2e8f0;">
+            <div class="card-body p-4 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-muted" style="font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em;">
+                            Current CPO Price
+                        </span>
+                        <span id="cpoWidgetStatus" class="badge rounded-pill bg-success-subtle text-success border border-success-subtle" style="font-size: 10.5px;">
+                            LIVE &bull; MPOB
+                        </span>
+                    </div>
+                    <div class="d-flex align-items-baseline gap-2 mb-2">
+                        <span id="cpoWidgetCurrentPrice" class="fw-bold" style="font-size: 28px; color: #0f172a; letter-spacing: -0.5px;">
+                            RM --.--
+                        </span>
+                        <span class="text-muted" style="font-size: 13px;">/ Tonne</span>
+                    </div>
+                    <div class="mb-2">
+                        <span id="cpoWidgetCurrentChange" class="badge bg-secondary-subtle text-secondary" style="font-size: 12px;">
+                            Loading latest...
+                        </span>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="font-size: 12px; color: #64748b;">
+                    <span id="cpoWidgetRefDate">Reference Date: -</span>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 11px; height: 24px;" onclick="loadCpoWidgets(true)">
+                        Refresh
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 1, Right: Predicted Tomorrow CPO Price -->
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100" style="border-radius: 14px; background: #fff; border: 1px solid #e2e8f0;">
+            <div class="card-body p-4 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold text-muted" style="font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em;">
+                            Predicted Tomorrow CPO
+                        </span>
+                        <span id="cpoWidgetPredMethod" class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 10.5px;">
+                            7-Day Linear Trend
+                        </span>
+                    </div>
+                    <div class="d-flex align-items-baseline gap-2 mb-2">
+                        <span id="cpoWidgetPredPrice" class="fw-bold" style="font-size: 28px; color: #1e293b; letter-spacing: -0.5px;">
+                            RM --.--
+                        </span>
+                        <span class="text-muted" style="font-size: 13px;">/ Tonne</span>
+                    </div>
+                    <div class="mb-2">
+                        <span id="cpoWidgetPredChange" class="badge bg-secondary-subtle text-secondary" style="font-size: 12px;">
+                            Calculating forecast...
+                        </span>
+                    </div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top" style="font-size: 12px; color: #64748b;">
+                    <span id="cpoWidgetPredDate">Next Trading Day: -</span>
+                    <span class="fst-italic" style="font-size: 11px;">Statistical estimate</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 2, Left: Total Inventory Items -->
+    <div class="col-md-6">
+        <div class="stat-card h-100">
             <div class="stat-title">Total Inventory Items</div>
             <div class="stat-value">{{ total_items }}</div>
-            <div class="text-success" style="font-size: 12px; font-weight: 600;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg> Real-time value</div>
+            <div class="text-success" style="font-size: 12px; font-weight: 600;"><svg viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;">
+                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                    <polyline points="17 6 23 6 23 12"></polyline>
+                </svg> Real-time value</div>
             <div class="stat-icon icon-blue">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 24px; height: 24px;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    style="width: 24px; height: 24px;">
+                    <path
+                        d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+                    </path>
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                    <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                </svg>
             </div>
         </div>
     </div>
-    <div class="col-md-6 col-lg-3">
-        <div class="stat-card alert-card border-danger">
+
+    <!-- Row 2, Right: Low Stock Alerts -->
+    <div class="col-md-6">
+        <div class="stat-card alert-card border-danger h-100">
             <div class="stat-title text-danger">Low Stock Alerts</div>
             <div class="stat-value">{{ low_stock_count }}</div>
-            <div class="text-danger" style="font-size: 12px; font-weight: 600;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg> Immediate action required</div>
+            <div class="text-danger" style="font-size: 12px; font-weight: 600;"><svg viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg> Immediate action required</div>
             <div class="stat-icon icon-red">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 24px; height: 24px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    style="width: 24px; height: 24px;">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z">
+                    </path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
             </div>
         </div>
     </div>
-    <div class="col-md-6 col-lg-3">
-        <div class="stat-card">
-            <div class="stat-title">Total Deliveries (MTD)</div>
+
+    <!-- Row 3, Left: Total Deliveries -->
+    <div class="col-md-6">
+        <div class="stat-card h-100">
+            <div class="stat-title">Total Deliveries</div>
             <div class="stat-value">{{ deliveries_mtd }}</div>
-            <div class="mt-2 w-100 bg-light rounded" style="height: 4px;">
-                <div class="bg-primary rounded h-100" style="width: 75%;"></div>
+            <div class="d-flex gap-2" style="font-size: 11px; font-weight: 600;">
+                <span class="bg-light px-2 py-1 rounded text-muted">See tracking tab for details</span>
             </div>
-            <div class="text-muted text-end mt-1" style="font-size: 10px;">75% to target</div>
             <div class="stat-icon" style="background: #ccfbf1; color: #0d9488;">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 24px; height: 24px;"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    style="width: 24px; height: 24px;">
+                    <rect x="1" y="3" width="15" height="13"></rect>
+                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                    <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                    <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                </svg>
             </div>
         </div>
     </div>
-    <div class="col-md-6 col-lg-3">
-        <div class="stat-card">
+
+    <!-- Row 3, Right: Recent Transactions -->
+    <div class="col-md-6">
+        <div class="stat-card h-100">
             <div class="stat-title">Recent Transactions</div>
             <div class="stat-value">{{ transactions_count }}</div>
             <div class="d-flex gap-2" style="font-size: 11px; font-weight: 600;">
                 <span class="bg-light px-2 py-1 rounded text-muted">See transactions tab for details</span>
             </div>
             <div class="stat-icon" style="background: #ffedd5; color: #c2410c;">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 24px; height: 24px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    style="width: 24px; height: 24px;">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                    <polyline points="10 9 9 9 8 9"></polyline>
+                </svg>
             </div>
         </div>
     </div>
 </div>
 
-<div class="row g-4 mb-4">
-    <div class="col-lg-8">
-        <div class="card shadow-sm h-100" style="border-radius: 12px;">
-            <div class="card-body p-4 d-flex flex-column">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <div>
-                        <h5 class="fw-bold m-0" style="font-size: 18px;">Inventory Volume Summary</h5>
-                        <p class="text-muted m-0" style="font-size: 13px;">Inbound vs Outbound over 30 days</p>
-                    </div>
-                    <div class="d-flex gap-2">
-                        <select class="form-select form-select-sm" style="background: #eff6ff; color: var(--blue-900); border: none; font-weight: 600; width: 130px;">
-                            <option>Last 30 Days</option>
-                        </select>
-                        <button class="btn btn-sm btn-light border"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button>
-                    </div>
+<!-- Money In vs Money Out Cash Flow Card -->
+<div class="card shadow-sm mb-4"
+    style="border-radius: 14px; background: #fff; border: 1px solid #e2e8f0; margin-bottom: 24px;">
+    <div class="card-body p-4" style="padding: 24px;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px;">
+            <div>
+                <div class="text-muted fw-semibold" style="font-size: 13px;">Your Net Cash Balance</div>
+                <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px;">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #eef2ff; color: #3730a3; font-weight: 700; font-size: 12px;">MY</span>
+                    <span id="cfNetDisplay" class="fw-bold" style="font-size: 28px; letter-spacing: -0.5px; color: #0f172a;">
+                        {{ cashflow_data.net_balance_formatted }}
+                    </span>
                 </div>
-                
-                <!-- Mock Stacked Bar Chart -->
-                <div class="flex-grow-1 d-flex flex-column justify-content-end position-relative pb-4" style="min-height: 200px;">
-                    <!-- Grid Lines -->
-                    <div class="position-absolute w-100 border-bottom border-light" style="bottom: 80%; left: 0;"></div>
-                    <div class="position-absolute w-100 border-bottom border-light" style="bottom: 60%; left: 0;"></div>
-                    <div class="position-absolute w-100 border-bottom border-light" style="bottom: 40%; left: 0;"></div>
-                    <div class="position-absolute w-100 border-bottom border-light" style="bottom: 20%; left: 0;"></div>
-                    <div class="position-absolute w-100 border-bottom border-2" style="bottom: 0; left: 0;"></div>
-                    
-                    <!-- Y Axis Labels -->
-                    <div class="position-absolute text-muted" style="left: -24px; bottom: 80%; font-size: 10px; transform: translateY(50%);">50k</div>
-                    <div class="position-absolute text-muted" style="left: -24px; bottom: 60%; font-size: 10px; transform: translateY(50%);">40k</div>
-                    <div class="position-absolute text-muted" style="left: -24px; bottom: 40%; font-size: 10px; transform: translateY(50%);">30k</div>
-                    <div class="position-absolute text-muted" style="left: -24px; bottom: 20%; font-size: 10px; transform: translateY(50%);">20k</div>
-                    <div class="position-absolute text-muted" style="left: -24px; bottom: 0; font-size: 10px; transform: translateY(50%);">10k</div>
-                    
-                    <!-- Bars -->
-                    <div class="d-flex justify-content-around h-100 align-items-end position-relative z-1" style="margin-left: 20px; padding: 0 20px;">
-                        <div class="d-flex flex-column justify-content-end align-items-center" style="width: 30px; height: 100%;">
-                            <div style="background: #1e3a8a; width: 100%; height: 45%; border-radius: 4px 4px 0 0; margin-bottom: 2px;"></div>
-                            <div style="background: #38bdf8; width: 100%; height: 35%;"></div>
-                            <div class="mt-2 text-muted" style="font-size: 11px;">W1</div>
-                        </div>
-                        <div class="d-flex flex-column justify-content-end align-items-center" style="width: 30px; height: 100%;">
-                            <div style="background: #1e3a8a; width: 100%; height: 45%; border-radius: 4px 4px 0 0; margin-bottom: 2px;"></div>
-                            <div style="background: #38bdf8; width: 100%; height: 35%;"></div>
-                            <div class="mt-2 text-muted" style="font-size: 11px;">W2</div>
-                        </div>
-                        <div class="d-flex flex-column justify-content-end align-items-center" style="width: 30px; height: 100%;">
-                            <div style="background: #1e3a8a; width: 100%; height: 30%; border-radius: 4px 4px 0 0; margin-bottom: 2px;"></div>
-                            <div style="background: #38bdf8; width: 100%; height: 50%;"></div>
-                            <div class="mt-2 text-muted" style="font-size: 11px;">W3</div>
-                        </div>
-                        <div class="d-flex flex-column justify-content-end align-items-center" style="width: 30px; height: 100%;">
-                            <div style="background: #1e3a8a; width: 100%; height: 45%; border-radius: 4px 4px 0 0; margin-bottom: 2px;"></div>
-                            <div style="background: #38bdf8; width: 100%; height: 35%;"></div>
-                            <div class="mt-2 text-muted" style="font-size: 11px;">W4</div>
-                        </div>
-                    </div>
-                </div>
-                
-                <div class="d-flex justify-content-center gap-4 mt-4" style="font-size: 12px;">
-                    <div class="d-flex align-items-center gap-2">
-                        <div style="width: 10px; height: 10px; border-radius: 50%; background: #1e3a8a;"></div>
-                        <span class="text-muted">Inbound Volume</span>
-                    </div>
-                    <div class="d-flex align-items-center gap-2">
-                        <div style="width: 10px; height: 10px; border-radius: 50%; background: #38bdf8;"></div>
-                        <span class="text-muted">Outbound Volume</span>
-                    </div>
+                <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; font-size: 13px;">
+                    <span style="display: inline-flex; align-items: center; gap: 6px; color: #3730a3; font-weight: 600;">
+                        <span style="width: 10px; height: 10px; border-radius: 50%; background: #3730a3; display: inline-block;"></span>
+                        Money In: <strong id="cfInDisplay">{{ cashflow_data.week.total_in }}</strong>
+                    </span>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; color: #64748b; font-weight: 600;">
+                        <span style="width: 10px; height: 10px; border-radius: 50%; background: #a5b4fc; display: inline-block;"></span>
+                        Money Out: <strong id="cfOutDisplay">{{ cashflow_data.week.total_out }}</strong>
+                    </span>
                 </div>
             </div>
+
+            <!-- Segmented Pill Switcher -->
+            <div id="cfRangePills" style="display: inline-flex; background: #f1f5f9; padding: 4px; border-radius: 999px; gap: 4px;">
+                <button type="button" data-range="week" class="cf-pill-btn active"
+                    style="border: none; border-radius: 999px; padding: 6px 16px; font-size: 13px; font-weight: 600; background: #fff; color: #0f172a; box-shadow: 0 1px 3px rgba(15,23,42,0.08); cursor: pointer;">
+                    This Week
+                </button>
+                <button type="button" data-range="month" class="cf-pill-btn"
+                    style="border: none; border-radius: 999px; padding: 6px 16px; font-size: 13px; font-weight: 600; background: transparent; color: #64748b; cursor: pointer;">
+                    This Month
+                </button>
+                <button type="button" data-range="year" class="cf-pill-btn"
+                    style="border: none; border-radius: 999px; padding: 6px 16px; font-size: 13px; font-weight: 600; background: transparent; color: #64748b; cursor: pointer;">
+                    This Year
+                </button>
+            </div>
+        </div>
+
+        <div style="position: relative; height: 220px; width: 100%;">
+            <canvas id="cashflowAreaChart"></canvas>
         </div>
     </div>
-    
-    <div class="col-lg-4">
-        <div class="card shadow-sm h-100" style="border-radius: 12px;">
-            <div class="card-body p-4 d-flex flex-column">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <h5 class="fw-bold m-0" style="font-size: 18px;">Action Center</h5>
-                    <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill" style="font-size: 11px; padding: 4px 10px;">{{ alerts|length }} New</span>
-                </div>
-                
-                <div class="d-flex flex-column gap-3">
-                    {% if alerts %}
-                        {% for alert in alerts %}
-                        <div class="d-flex gap-3 pb-3 border-bottom" style="border-left: 4px solid {% if alert.type == 'low_stock' %}#ef4444{% elif alert.type == 'delayed_delivery' %}#3b82f6{% else %}#10b981{% endif %}; padding-left: 12px; margin-left: -16px;">
-                            <div style="color: {% if alert.type == 'low_stock' %}#ef4444{% elif alert.type == 'delayed_delivery' %}#3b82f6{% else %}#10b981{% endif %}; padding-top: 2px;">
-                                {% if alert.type == 'low_stock' %}
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 18px; height: 18px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                                {% elif alert.type == 'delayed_delivery' %}
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 18px; height: 18px;"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
-                                {% else %}
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 18px; height: 18px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-                                {% endif %}
-                            </div>
-                            <div>
-                                <div class="fw-bold" style="font-size: 14px;">{{ alert.title }}</div>
-                                <div class="text-muted mt-1" style="font-size: 13px; line-height: 1.4;">{{ alert.message }}</div>
-                                <div class="text-muted mt-2" style="font-size: 11px;">{{ alert.created_at.strftime('%b %d, %H:%M') }}</div>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    {% else %}
-                        <div class="text-muted text-center py-4" style="font-size: 13px;">No new alerts.</div>
+</div>
+
+<!-- Government Subsidy Tracker -->
+<div class="card shadow-sm mb-4"
+    style="border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; margin-bottom: 24px;">
+    <div class="card-body p-4" style="padding: 24px;">
+        <div
+            style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px;">
+            <div>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                    <h5 class="fw-bold m-0" style="font-size: 18px; margin: 0;">Government Subsidy Tracker</h5>
+                    <span class="badge rounded-pill"
+                        style="background: #dcfce7; color: #166534; font-size: 12px; padding: 4px 10px; border-radius: 999px; font-weight: 600;">
+                        &bull; {{ subsidy_paid_count }}/12 Paid
+                    </span>
+                    {% if subsidy_overdue_months %}
+                    <span class="badge rounded-pill"
+                        style="background: #fee2e2; color: #991b1b; font-size: 12px; padding: 4px 10px; border-radius: 999px; font-weight: 600;">
+                        &bull; {{ subsidy_overdue_months|length }} Overdue
+                    </span>
                     {% endif %}
                 </div>
-                
-                <div class="mt-auto text-center pt-3 border-top mx-n4">
-                    <a href="{{ url_for('main.alerts') }}" class="fw-bold" style="color: var(--blue-900); text-decoration: none; font-size: 13px;">View All Alerts</a>
+                <p class="text-muted m-0 mt-1" style="font-size: 13px; margin: 6px 0 0 0;">
+                    Click any month pill or use the dropdown to mark each month in {{ subsidy_year }} as Paid or Unpaid.
+                </p>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px;">
+                <!-- Year Selector -->
+                <form method="GET" action="{{ url_for('main.dashboard') }}" style="margin: 0;">
+                    <select name="year" class="form-select form-select-sm"
+                        style="width: 90px; font-weight: 600; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;"
+                        onchange="this.form.submit()">
+                        {% for y in subsidy_years %}
+                        <option value="{{ y }}" {% if y==subsidy_year %}selected{% endif %}>{{ y }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+
+                <!-- Month & Status Dropdown Form -->
+                <form method="POST" action="{{ url_for('main.subsidy_update') }}"
+                    style="display: flex; flex-direction: column; gap: 8px; margin: 0; min-width: 190px;">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="year" value="{{ subsidy_year }}">
+                    <select name="month" class="form-select form-select-sm"
+                        style="padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;">
+                        {% for m in subsidy_months %}
+                        <option value="{{ m.month }}">{{ m.short_name }} {{ subsidy_year }}</option>
+                        {% endfor %}
+                    </select>
+                    <select name="status" class="form-select form-select-sm"
+                        style="padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1;">
+                        <option value="paid">Paid</option>
+                        <option value="unpaid">Unpaid / Delay</option>
+                    </select>
+                    <button type="submit" class="app-btn app-btn-primary border-0"
+                        style="min-height: 36px; font-size: 13px; width: 100%; justify-content: center;">Save</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Red Delay Summary Banner -->
+        {% if subsidy_overdue_months %}
+        <div
+            style="background: #fee2e2; border: 1px solid #fecaca; border-radius: 8px; color: #7f1d1d; font-size: 13px; padding: 10px 14px; margin-bottom: 16px;">
+            <strong>Delayed for {{ subsidy_overdue_months|length }} {{ 'month' if subsidy_overdue_months|length == 1
+                else 'months' }}</strong> &mdash;
+            {{ subsidy_overdue_months|length }} unpaid {{ 'month' if subsidy_overdue_months|length == 1 else 'months' }}
+            overdue:
+            {% for m in subsidy_overdue_months %}
+            <strong>{{ m.short_name }} {{ subsidy_year }}</strong> ({{ m.delay_message or ('Delayed for ' ~
+            m.delay_months ~ ' months') }}){% if not loop.last %}, {% endif %}
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Clickable Month Cards Grid -->
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 10px;">
+            {% for m in subsidy_months %}
+            {% set is_paid = (m.status == 'paid') %}
+            {% set next_status = 'unpaid' if is_paid else 'paid' %}
+            <form method="POST" action="{{ url_for('main.subsidy_update') }}" style="margin: 0; display: flex;">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="year" value="{{ subsidy_year }}">
+                <input type="hidden" name="month" value="{{ m.month }}">
+                <input type="hidden" name="status" value="{{ next_status }}">
+                <button type="submit" style="width: 100%;
+                               text-align: left;
+                               padding: 10px 12px;
+                               background: {{ '#f0fdf4' if is_paid else '#fef2f2' }};
+                               border: 1px solid {{ '#86efac' if is_paid else '#fca5a5' }};
+                               border-radius: 10px;
+                               cursor: pointer;
+                               display: flex;
+                               flex-direction: column;
+                               justify-content: space-between;
+                               min-height: 68px;">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 6px;">
+                        <span class="fw-bold"
+                            style="font-size: 13px; line-height: 1.2; color: {{ '#14532d' if is_paid else '#7f1d1d' }};">
+                            {{ m.short_name }} {{ subsidy_year }}
+                        </span>
+                        <span style="background: {{ '#dcfce7' if is_paid else '#fee2e2' }};
+                                     color: {{ '#166534' if is_paid else '#991b1b' }};
+                                     font-size: 10px;
+                                     font-weight: 600;
+                                     padding: 2px 7px;
+                                     border-radius: 999px;
+                                     white-space: nowrap;">
+                            &bull; {{ 'Paid' if is_paid else 'Unpaid' }}
+                        </span>
+                    </div>
+                    <div style="font-size: 11px; color: {{ '#15803d' if is_paid else '#dc2626' }};">
+                        {% if is_paid %}
+                        Received
+                        {% elif m.delay_message %}
+                        {{ m.delay_message }}
+                        {% elif m.delay_months and m.delay_months > 0 %}
+                        Delayed for {{ m.delay_months }} {{ 'month' if m.delay_months == 1 else 'months' }}
+                        {% else %}
+                        Click to mark Paid
+                        {% endif %}
+                    </div>
+                </button>
+            </form>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Side-by-Side Bottom Row: Recent Transactions + Action Center -->
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px; align-items: stretch;">
+    <!-- Recent Transactions -->
+    <div class="data-table-wrapper" style="margin: 0;">
+        <div class="table-header-controls">
+            <div>
+                <h5 class="m-0 fw-bold" style="font-size: 16px;">Recent Transactions</h5>
+                <p class="text-muted m-0" style="font-size: 13px;">Latest material movements across client orders.</p>
+            </div>
+            <a href="{{ url_for('main.transactions') }}" class="app-btn app-btn-outline py-1 px-3"
+                style="min-height: 36px; text-decoration: none;">View All</a>
+        </div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>TX ID</th>
+                    <th>TYPE</th>
+                    <th>CLIENT / SUPPLIER</th>
+                    <th>QUANTITY</th>
+                    <th>AMOUNT</th>
+                    <th>DATE</th>
+                    <th>STATUS</th>
+                    <th>TO CLAIM / DEBT</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% if transactions %}
+                {% for tx in transactions %}
+                {% set is_purchase = (tx.transaction_type == 'purchase') %}
+                <tr>
+                    <td class="text-muted">TRX-{{ tx.transaction_id }}</td>
+                    <td>
+                        {% if is_purchase %}
+                        <span class="status-badge" style="background: #fee2e2; color: #991b1b;">&bull; Expense</span>
+                        {% else %}
+                        <span class="status-badge" style="background: #dcfce7; color: #166534;">&bull; Sale</span>
+                        {% endif %}
+                    </td>
+                    <td class="fw-bold">{{ tx.client_name }}</td>
+                    <td class="text-muted">
+                        {% if is_purchase %}
+                        {{ "{:,.2f}".format(tx.quantity_value or 0) }} {{ tx.quantity_unit or 'units' }}
+                        {% else %}
+                        {{ "{:,}".format((tx.quantity_sold or 0)|int) }} Boxes
+                        {% endif %}
+                    </td>
+                    <td class="fw-bold" style="color: {{ '#dc2626' if is_purchase else '#16a34a' }};">
+                        {{ '-' if is_purchase else '+' }} RM {{ "{:,.2f}".format(tx.transaction_amount or 0) }}
+                    </td>
+                    <td class="text-muted">{{ tx.transaction_date.strftime('%Y-%m-%d') if tx.transaction_date else '-'
+                        }}</td>
+                    <td>
+                        {% if tx.transaction_status == 'completed' %}
+                        <span class="status-badge" style="background: #dcfce7; color: #166534;">&bull; Completed</span>
+                        {% else %}
+                        <span class="status-badge" style="background: #fef3c7; color: #92400e;">&bull; Pending</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if tx.transaction_status == 'completed' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">Settled</span>
+                        {% elif is_purchase %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Debt</span>
+                        {% else %}
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">To
+                            Claim</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">No recent transactions available.</td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Action Center -->
+    <div class="card shadow-sm"
+        style="border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; display: flex; flex-direction: column;">
+        <div class="card-body p-4" style="padding: 24px; display: flex; flex-direction: column; height: 100%;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                <h5 class="fw-bold m-0" style="font-size: 18px; margin: 0;">Action Center</h5>
+                <span class="badge bg-danger bg-opacity-10 text-danger rounded-pill"
+                    style="font-size: 11px; padding: 4px 10px;">{{ alerts|length }} New</span>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                {% if alerts %}
+                {% for alert in alerts %}
+                <div
+                    style="display: flex; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid #f1f5f9; border-left: 4px solid {% if alert.type == 'low_stock' %}#ef4444{% elif alert.type == 'delayed_delivery' %}#3b82f6{% else %}#10b981{% endif %}; padding-left: 12px;">
+                    <div
+                        style="color: {% if alert.type == 'low_stock' %}#ef4444{% elif alert.type == 'delayed_delivery' %}#3b82f6{% else %}#10b981{% endif %}; padding-top: 2px;">
+                        {% if alert.type == 'low_stock' %}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            style="width: 18px; height: 18px;">
+                            <path
+                                d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z">
+                            </path>
+                            <line x1="12" y1="9" x2="12" y2="13"></line>
+                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                        </svg>
+                        {% elif alert.type == 'delayed_delivery' %}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            style="width: 18px; height: 18px;">
+                            <rect x="1" y="3" width="15" height="13"></rect>
+                            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                        </svg>
+                        {% else %}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                            style="width: 18px; height: 18px;">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <div class="fw-bold" style="font-size: 14px;">{{ alert.title }}</div>
+                        <div class="text-muted mt-1" style="font-size: 13px; line-height: 1.4;">{{ alert.message }}
+                        </div>
+                        <div class="text-muted mt-2" style="font-size: 11px;">{{ alert.created_at.strftime('%b %d,
+                            %H:%M') }}</div>
+                    </div>
                 </div>
+                {% endfor %}
+                {% else %}
+                <div class="text-muted text-center py-4" style="font-size: 13px;">No new alerts.</div>
+                {% endif %}
+            </div>
+
+            <div style="margin-top: auto; text-align: center; padding-top: 12px; border-top: 1px solid #f1f5f9;">
+                <a href="{{ url_for('main.alerts') }}" class="fw-bold"
+                    style="color: var(--blue-900); text-decoration: none; font-size: 13px;">View All Alerts</a>
             </div>
         </div>
     </div>
 </div>
 
-<div class="data-table-wrapper">
-    <div class="table-header-controls">
-        <div>
-            <h5 class="m-0 fw-bold" style="font-size: 16px;">Recent Transactions</h5>
-            <p class="text-muted m-0" style="font-size: 13px;">Latest material movements across facilities.</p>
-        </div>
-        <button class="app-btn app-btn-outline py-1 px-3" style="min-height: 38px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px; margin-right: 6px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Export Log</button>
-    </div>
-    <table class="data-table">
-        <thead>
-            <tr>
-                <th>Transaction ID</th>
-                <th>Date & Time</th>
-                <th>Item Category</th>
-                <th>Type</th>
-                <th>Quantity (Units)</th>
-                <th>Status</th>
-                <th></th>
-            </tr>
-        </thead>
-        <tbody>
-            {% if transactions %}
-                {% for tx in transactions %}
-                <tr>
-                    <td class="text-muted">TXN-{{ tx.transaction_id }}</td>
-                    <td class="text-muted">{{ tx.transaction_date.strftime('%b %d, %H:%M %p') if tx.transaction_date else 'Unknown' }}</td>
-                    <td class="fw-bold">{{ tx.client_name }}</td>
-                    <td>
-                        {% if tx.movement_type == 'inbound' %}
-                        <span style="color: #0f766e;">Inbound</span>
-                        {% else %}
-                        <span style="color: #3b82f6;">Outbound</span>
-                        {% endif %}
-                    </td>
-                    <td class="text-muted">{{ tx.quantity if tx.quantity else tx.boxes_sold }} {{ tx.unit if tx.unit else 'Units' }}</td>
-                    <td>
-                        {% if tx.payment_status == 'completed' %}
-                        <span class="status-badge" style="background: #dbeafe; color: var(--blue-900); border: 1px solid #bfdbfe;">Completed</span>
-                        {% elif tx.payment_status == 'pending' %}
-                        <span class="status-badge" style="background: #fee2e2; color: #991b1b; border: 1px solid #fecaca;">Pending</span>
-                        {% else %}
-                        <span class="status-badge" style="background: #e2e8f0; color: var(--ink);">{{ tx.payment_status|title }}</span>
-                        {% endif %}
-                    </td>
-                    <td><button class="icon-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg></button></td>
-                </tr>
-                {% endfor %}
-            {% else %}
-                <tr>
-                    <td colspan="7" class="text-center text-muted py-4">No recent transactions available.</td>
-                </tr>
-            {% endif %}
-        </tbody>
-    </table>
-</div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const cashflowData = {{ cashflow_data | tojson }};
+    const canvas = document.getElementById('cashflowAreaChart');
+    if (!canvas || !window.Chart) return;
+
+    const ctx = canvas.getContext('2d');
+    const gradient = ctx.createLinearGradient(0, 0, 0, 220);
+    gradient.addColorStop(0, 'rgba(55, 48, 163, 0.24)');
+    gradient.addColorStop(1, 'rgba(55, 48, 163, 0.0)');
+
+    const initial = cashflowData.week || { labels: [], money_in: [], money_out: [] };
+
+    const chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: initial.labels,
+            datasets: [
+                {
+                    label: 'Money In (Sales)',
+                    data: initial.money_in,
+                    borderColor: '#3730a3',
+                    borderWidth: 2,
+                    backgroundColor: gradient,
+                    fill: true,
+                    tension: 0.15,
+                    pointRadius: 2,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: '#3730a3'
+                },
+                {
+                    label: 'Money Out (Expenses)',
+                    data: initial.money_out,
+                    borderColor: '#c7d2fe',
+                    borderWidth: 1.75,
+                    backgroundColor: 'transparent',
+                    fill: false,
+                    tension: 0.15,
+                    pointRadius: 2,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: '#a5b4fc'
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function (context) {
+                            const val = Number(context.parsed.y || 0);
+                            return `${context.dataset.label}: RM ${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    border: { display: false },
+                    ticks: { color: '#64748b', font: { size: 12 } }
+                },
+                y: {
+                    beginAtZero: true,
+                    border: { display: false },
+                    grid: { color: '#f1f5f9' },
+                    ticks: {
+                        color: '#94a3b8',
+                        font: { size: 11 },
+                        callback: function (value) {
+                            return 'RM ' + Number(value).toLocaleString();
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+    document.querySelectorAll('#cfRangePills .cf-pill-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            const rangeKey = btn.getAttribute('data-range');
+            const series = cashflowData[rangeKey];
+            if (!series) return;
+
+            document.querySelectorAll('#cfRangePills .cf-pill-btn').forEach(function (b) {
+                b.style.background = 'transparent';
+                b.style.color = '#64748b';
+                b.style.boxShadow = 'none';
+            });
+            btn.style.background = '#fff';
+            btn.style.color = '#0f172a';
+            btn.style.boxShadow = '0 1px 3px rgba(15,23,42,0.08)';
+
+            chart.data.labels = series.labels;
+            chart.data.datasets[0].data = series.money_in;
+            chart.data.datasets[1].data = series.money_out;
+            chart.update();
+
+            document.getElementById('cfInDisplay').textContent = series.total_in;
+            document.getElementById('cfOutDisplay').textContent = series.total_out;
+        });
+    });
+});
+</script>
+<script>
+function loadCpoWidgets(forceRefresh) {
+    const url = forceRefresh ? '/api/cpo-price?force=1' : '/api/cpo-price';
+    fetch(url, { credentials: 'same-origin' })
+        .then(function (res) { return res.ok ? res.json() : Promise.reject(); })
+        .then(function (data) {
+            if (!data) return;
+
+            // Left widget: Current CPO
+            const curPrice = document.getElementById('cpoWidgetCurrentPrice');
+            const curChange = document.getElementById('cpoWidgetCurrentChange');
+            const curRef = document.getElementById('cpoWidgetRefDate');
+            const curStatus = document.getElementById('cpoWidgetStatus');
+
+            if (curPrice) curPrice.textContent = data.price_formatted || 'Unavailable';
+            if (curRef) curRef.textContent = 'Reference Date: ' + (data.reference_date || '-');
+            if (curStatus && data.status_label) curStatus.textContent = data.status_label.toUpperCase();
+
+            if (curChange) {
+                curChange.className = 'badge';
+                if (data.trend === 'up') {
+                    curChange.classList.add('bg-success-subtle', 'text-success');
+                    curChange.textContent = '▲ ' + data.change_rm_formatted + ' (' + data.change_pct_formatted + ')';
+                } else if (data.trend === 'down') {
+                    curChange.classList.add('bg-danger-subtle', 'text-danger');
+                    curChange.textContent = '▼ ' + data.change_rm_formatted + ' (' + data.change_pct_formatted + ')';
+                } else {
+                    curChange.classList.add('bg-secondary-subtle', 'text-secondary');
+                    curChange.textContent = '— ' + (data.change_rm_formatted || 'RM 0.00') + ' (0.00%)';
+                }
+            }
+
+            // Right widget: Tomorrow Prediction
+            const pred = data.prediction;
+            const predPrice = document.getElementById('cpoWidgetPredPrice');
+            const predChange = document.getElementById('cpoWidgetPredChange');
+            const predDate = document.getElementById('cpoWidgetPredDate');
+            const predMethod = document.getElementById('cpoWidgetPredMethod');
+
+            if (pred) {
+                if (predPrice) predPrice.textContent = pred.price_formatted;
+                if (predDate) predDate.textContent = 'Next Trading Day: ' + pred.target_date;
+                if (predMethod) predMethod.textContent = pred.method;
+                if (predChange) {
+                    predChange.className = 'badge';
+                    if (pred.trend === 'up') {
+                        predChange.classList.add('bg-success-subtle', 'text-success');
+                        predChange.textContent = '▲ ' + pred.change_rm_formatted + ' (' + pred.change_pct_formatted + ')';
+                    } else if (pred.trend === 'down') {
+                        predChange.classList.add('bg-danger-subtle', 'text-danger');
+                        predChange.textContent = '▼ ' + pred.change_rm_formatted + ' (' + pred.change_pct_formatted + ')';
+                    } else {
+                        predChange.classList.add('bg-secondary-subtle', 'text-secondary');
+                        predChange.textContent = '— ' + pred.change_rm_formatted + ' (' + pred.change_pct_formatted + ')';
+                    }
+                }
+            } else {
+                if (predPrice) predPrice.textContent = 'Unavailable';
+                if (predChange) predChange.textContent = 'Not enough MPOB data';
+            }
+        })
+        .catch(function () {
+            const curPrice = document.getElementById('cpoWidgetCurrentPrice');
+            if (curPrice) curPrice.textContent = 'Unavailable';
+        });
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    loadCpoWidgets(false);
+});
+</script>
 {% endblock %}

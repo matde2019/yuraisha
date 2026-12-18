@@ -1,0 +1,20 @@
+<ul class="nav nav-pills gap-2 mb-4">
+    <li class="nav-item">
+        <a class="nav-link {% if request.endpoint == 'main.transactions' %}active{% endif %}"
+           href="{{ url_for('main.transactions') }}">
+            Transactions
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if request.endpoint == 'main.clients' %}active{% endif %}"
+           href="{{ url_for('main.clients') }}">
+            Clients
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if request.endpoint == 'main.payments' %}active{% endif %}"
+           href="{{ url_for('main.payments') }}">
+            Payment &amp; Receipts
+        </a>
+    </li>
+</ul>

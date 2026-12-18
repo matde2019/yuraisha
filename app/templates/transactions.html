@@ -1,19 +1,28 @@
 {% extends "base.html" %}
 
-{% block title %}Client Transactions | Yuraisha Bright{% endblock %}
+{% block title %}Transactions | Yuraisha Bright{% endblock %}
 
 {% block content %}
 <div class="top-bar mb-4">
-    <h1 class="page-title">Client Transactions</h1>
+    <h1 class="page-title">Transactions</h1>
     <div class="top-bar-actions">
+        {% include "_cpo_ticker.html" %}
         <form method="GET" action="{{ url_for('main.transactions') }}" class="d-flex gap-2 mb-0">
             <div class="search-bar">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
                 <input type="text" name="q" placeholder="Search transactions..." value="{{ current_search }}">
             </div>
+            <input type="hidden" name="type" value="{{ current_type }}">
             <input type="hidden" name="status" value="{{ current_status }}">
-            <button type="submit" class="icon-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg></button>
+            <button type="submit" class="icon-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2">
+                    <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                </svg></button>
         </form>
+        {% include "_overdue_bell.html" %}
         <a class="user-profile" href="{{ url_for('main.profile') }}" aria-label="Open profile">
             <div class="user-avatar">{{ session.get("user_name", "U")[0] | upper }}</div>
             <div class="user-info">
@@ -24,137 +33,393 @@
     </div>
 </div>
 
+{% include "_sales_billing_tabs.html" %}
+
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
-        <h2 class="fw-bold mb-1" style="font-size: 28px;">Client Transactions</h2>
-        <p class="text-muted mb-0">Record sold oil boxes. Raw material consumption is calculated and deducted dynamically.</p>
+        <h2 class="fw-bold mb-1" style="font-size: 28px;">Transactions &amp; Expenses</h2>
+        <p class="text-muted mb-0">Record client oil box sales (income) and supplier material purchases (expenses).</p>
     </div>
-    <button class="app-btn app-btn-primary py-1 px-3" data-bs-toggle="modal" data-bs-target="#addTransactionModal">+ New Transaction</button>
+    <button class="app-btn app-btn-primary py-1 px-3" data-bs-toggle="modal" data-bs-target="#addTransactionModal">+ New
+        Transaction</button>
 </div>
 
 <div class="row g-4 mb-4">
     <div class="col-md-6">
         <div class="stat-card">
-            <div class="stat-title">Monthly Revenue</div>
-            <div class="stat-value">RM {{ monthly_revenue }}</div>
-            <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"></rect><circle cx="12" cy="12" r="3"></circle></svg></div>
+            <div class="stat-title">Total Sales</div>
+            <div class="stat-value text-success">RM {{ total_sales }}</div>
+            <div class="text-muted" style="font-size: 13px;">{{ sales_count }} sales</div>
+            <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2">
+                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                    <polyline points="17 6 23 6 23 12"></polyline>
+                </svg></div>
         </div>
     </div>
     <div class="col-md-6">
         <div class="stat-card">
-            <div class="stat-title">Pending Payments</div>
-            <div class="stat-value">RM {{ pending_payments }}</div>
-            <div class="text-muted" style="font-size: 13px;">{{ pending_invoices }} pending invoices</div>
-            <div class="stat-icon icon-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg></div>
+            <div class="stat-title">Total To Claim (RM)</div>
+            <div class="stat-value text-warning">RM {{ total_to_claim }}</div>
+            <div class="text-muted" style="font-size: 13px;">{{ pending_invoices }} pending client {{ 'sale' if
+                pending_invoices == 1 else 'sales' }}</div>
+            <div class="stat-icon icon-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <polyline points="12 6 12 12 16 14"></polyline>
+                </svg></div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="stat-card">
+            <div class="stat-title">Total Company Debt (RM)</div>
+            <div class="stat-value text-danger">RM {{ total_company_debt }}</div>
+            <div class="text-muted" style="font-size: 13px;">Pending supplier purchases</div>
+            <div class="stat-icon icon-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg></div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="stat-card">
+            <div class="stat-title">Net Balance</div>
+            <div class="stat-value {% if net_balance_raw >= 0 %}text-success{% else %}text-danger{% endif %}">{{
+                net_balance }}</div>
+            <div class="text-muted" style="font-size: 13px;">Total Sales &minus; Total Expenses</div>
+            <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2">
+                    <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                    <circle cx="12" cy="12" r="3"></circle>
+                </svg></div>
         </div>
     </div>
 </div>
 
 <div class="data-table-wrapper">
-    <div class="table-header-controls">
-        <form method="GET" action="{{ url_for('main.transactions') }}" class="d-flex gap-2 mb-0">
-            <input type="hidden" name="q" value="{{ current_search }}">
-            <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
-                <option value="" {% if not current_status %}selected{% endif %}>All Payments</option>
-                <option value="completed" {% if current_status == 'completed' %}selected{% endif %}>Completed</option>
-                <option value="pending" {% if current_status == 'pending' %}selected{% endif %}>Pending</option>
-                <option value="failed" {% if current_status == 'failed' %}selected{% endif %}>Failed</option>
-            </select>
-        </form>
+    <div class="table-header-controls flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Claim or Debt filter">
+                <a href="{{ url_for('main.transactions', type=current_type, status=current_status, q=current_search) }}"
+                    class="btn {% if not current_claim %}btn-primary{% else %}btn-outline-secondary{% endif %}">All</a>
+                <a href="{{ url_for('main.transactions', claim='to_claim', q=current_search) }}"
+                    class="btn {% if current_claim == 'to_claim' %}btn-warning text-dark fw-semibold{% else %}btn-outline-secondary{% endif %}">To
+                    Claim</a>
+                <a href="{{ url_for('main.transactions', claim='debt', q=current_search) }}"
+                    class="btn {% if current_claim == 'debt' %}btn-danger fw-semibold{% else %}btn-outline-secondary{% endif %}">Debt</a>
+            </div>
+            <form method="GET" action="{{ url_for('main.transactions') }}" class="d-flex gap-2 mb-0">
+                <input type="hidden" name="q" value="{{ current_search }}">
+                <input type="hidden" name="claim" value="{{ current_claim }}">
+                <select name="type" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="" {% if not current_type %}selected{% endif %}>All Types</option>
+                    <option value="sale" {% if current_type=='sale' %}selected{% endif %}>Client Sales</option>
+                    <option value="purchase" {% if current_type=='purchase' %}selected{% endif %}>Supplier Purchases
+                    </option>
+                </select>
+                <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="" {% if not current_status %}selected{% endif %}>All Statuses</option>
+                    <option value="completed" {% if current_status=='completed' %}selected{% endif %}>Completed</option>
+                    <option value="pending" {% if current_status=='pending' %}selected{% endif %}>Pending</option>
+                </select>
+            </form>
+        </div>
         <span class="text-muted" style="font-size: 13px;">Showing {{ transactions|length }} records</span>
     </div>
     <table class="data-table">
         <thead>
             <tr>
                 <th>Tx ID</th>
-                <th>Client</th>
-                <th>Quantity (Boxes)</th>
-                <th>Materials Used</th>
+                <th>Type</th>
+                <th>Client / Supplier</th>
+                <th>Item &amp; Quantity</th>
                 <th>Amount</th>
                 <th>Date</th>
                 <th>Status</th>
+                <th>To Claim / Debt</th>
+                <th>Recorded By</th>
                 <th>Actions</th>
             </tr>
         </thead>
         <tbody>
             {% for tx in transactions %}
+            {% set tx_type = tx.transaction_type or 'sale' %}
             <tr>
                 <td class="text-muted">TRX-{{ tx.transaction_id }}</td>
                 <td>
-                    <div class="fw-bold">{{ tx.client_name }}</div>
-                    <div class="text-muted" style="font-size: 12px;">By {{ tx.employee_name or 'System' }}</div>
-                </td>
-                <td class="fw-bold">{{ tx.quantity_sold }}</td>
-                <td class="text-muted" style="font-size: 12px;">
-                    {{ tx.oil_used_kg }}kg Oil<br/>
-                    {{ tx.plastic_used_units }} Plastics
-                </td>
-                <td class="fw-bold">RM {{ "{:,.2f}".format(tx.transaction_amount) }}</td>
-                <td class="text-muted">{{ tx.transaction_date }}</td>
-                <td>
-                    {% if tx.transaction_status == 'completed' %}
-                    <span class="status-badge status-in-stock">Completed</span>
-                    {% elif tx.transaction_status == 'pending' %}
-                    <span class="status-badge status-low-stock">Pending</span>
+                    {% if tx_type == 'sale' %}
+                    <span class="status-badge status-in-stock">Client Sale</span>
                     {% else %}
-                    <span class="status-badge status-out-of-stock">Failed</span>
+                    <span class="status-badge status-out-of-stock">Supplier Purchase</span>
                     {% endif %}
                 </td>
                 <td>
-                    <button class="btn btn-sm btn-light border"
-                            data-bs-toggle="modal" data-bs-target="#editTransactionModal"
-                            data-id="{{ tx.transaction_id }}"
-                            data-client="{{ tx.client_name }}"
-                            data-quantity="{{ tx.quantity_sold }}"
+                    <div class="fw-bold">{{ tx.client_name }}</div>
+                </td>
+                <td>
+                    {% if tx_type == 'sale' %}
+                    <div class="fw-bold">{{ tx.quantity_sold }} Boxes</div>
+                    <div class="text-muted" style="font-size: 12px;">{{ tx.oil_used_kg }}kg Oil &middot; {{
+                        tx.plastic_used_units }} Plastics</div>
+                    {% else %}
+                    <div class="fw-bold">{{ tx.item_description or 'Supplier Material' }}</div>
+                    <div class="text-muted" style="font-size: 12px;">
+                        {{ tx.quantity_value if tx.quantity_value is not none else 0 }} {{ tx.quantity_unit or '' }}
+                        {% if tx.unit_cost is not none %}
+                        &middot; RM {{ "{:,.2f}".format(tx.unit_cost) }}/{{ tx.quantity_unit or 'unit' }}
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </td>
+                <td class="fw-bold {% if tx_type == 'sale' %}text-success{% else %}text-danger{% endif %}">
+                    {{ '+' if tx_type == 'sale' else '-' }} RM {{ "{:,.2f}".format(tx.transaction_amount) }}
+                </td>
+                <td class="text-muted">
+                    <div>{{ tx.transaction_date }}</div>
+                    {% if tx.due_date %}
+                    <div style="font-size: 11px;">Due: {{ tx.due_date }}</div>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if tx.transaction_status == 'completed' %}
+                    <span class="status-badge status-in-stock">Completed</span>
+                    {% else %}
+                    <span class="status-badge status-low-stock">Pending</span>
+                    {% if tx.is_overdue %}
+                    <div class="mt-1"><span class="status-badge status-out-of-stock">Overdue ({{ tx.days_delayed
+                            }}d)</span></div>
+                    {% endif %}
+                    {% endif %}
+                </td>
+                <td>
+                    {% if tx.transaction_status == 'completed' %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">Settled</span>
+                    {% elif tx_type == 'purchase' %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Debt</span>
+                    {% else %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">To
+                        Claim</span>
+                    {% endif %}
+                </td>
+                <td class="text-muted" style="font-size: 13px;">{{ tx.employee_name or 'System' }}</td>
+                <td>
+                    <div class="d-flex flex-wrap gap-1">
+                        {% if tx.is_overdue %}
+                        <button type="button" class="btn btn-sm btn-warning fw-semibold remind-client-btn"
+                            data-bs-toggle="modal" data-bs-target="#remindClientModal"
+                            data-client="{{ tx.client_name }}" data-tx-id="TRX-{{ tx.transaction_id }}"
+                            data-amount="{{ '{:,.2f}'.format(tx.transaction_amount) }}"
+                            data-days="{{ tx.days_delayed }}">Remind Client</button>
+                        {% endif %}
+                        <button class="btn btn-sm btn-light border" data-bs-toggle="modal"
+                            data-bs-target="#editTransactionModal" data-id="{{ tx.transaction_id }}"
+                            data-type="{{ tx_type }}" data-client="{{ tx.client_name }}"
+                            data-item="{{ tx.item_description or '' }}" data-quantity="{{ tx.quantity_sold }}"
+                            data-quantity-value="{{ tx.quantity_value if tx.quantity_value is not none else '' }}"
+                            data-unit="{{ tx.quantity_unit or '' }}"
+                            data-unit-cost="{{ tx.unit_cost if tx.unit_cost is not none else '' }}"
                             data-amount="{{ tx.transaction_amount }}"
-                            data-status="{{ tx.transaction_status }}"
-                            data-date="{{ tx.transaction_date }}">Edit</button>
+                            data-status="{{ 'completed' if tx.transaction_status == 'completed' else 'pending' }}"
+                            data-date="{{ tx.transaction_date }}" data-due-date="{{ tx.due_date or '' }}"
+                            data-recorded-by="{{ (tx.employee_name or 'System') ~ (' (ID: ' ~ tx.user_id ~ ')' if tx.user_id else '') }}">Edit</button>
+                        {% if session.get("user_role") in ("admin", "manager") %}
+                        <form method="POST"
+                            action="{{ url_for('main.transaction_delete', transaction_id=tx.transaction_id) }}"
+                            class="m-0" onsubmit="return confirm('Are you sure you want to delete this record?');">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                        </form>
+                        {% endif %}
+                    </div>
                 </td>
             </tr>
             {% else %}
-            <tr><td colspan="8" class="text-center text-muted py-4">No transactions found.</td></tr>
+            <tr>
+                <td colspan="10" class="text-center text-muted py-4">No transactions found.</td>
+            </tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
 
 <div class="modal fade" id="addTransactionModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title fw-bold">Add Transaction</h5>
+                <h5 class="modal-title fw-bold">New Transaction</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="{{ url_for('main.transaction_add') }}">
+            <form method="POST" action="{{ url_for('main.transaction_add') }}" id="addTransactionForm">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label text-muted fw-bold" style="font-size: 13px;">Client Name</label>
-                        <input type="text" name="client_name" class="form-control" required>
+                        <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                            for="addTransactionType">Transaction Type</label>
+                        <select name="transaction_type" id="addTransactionType" class="form-select" required>
+                            <option value="sale" selected>Client Sale (Income)</option>
+                            <option value="purchase">Supplier Purchase (Expense)</option>
+                        </select>
                     </div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Quantity Sold (Boxes)</label>
-                            <input type="number" step="1" min="1" name="quantity_sold" class="form-control" required>
-                            <div class="text-muted mt-1" style="font-size: 11px;">Consumes 17kg oil, 17 plastics per box</div>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Transaction Amount (RM)</label>
-                            <input type="number" step="0.01" name="transaction_amount" class="form-control" required>
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Date</label>
-                            <input type="date" name="transaction_date" class="form-control" value="{{ current_date|default(None) }}" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Status</label>
-                            <select name="transaction_status" class="form-select" required>
-                                <option value="completed">Completed</option>
-                                <option value="pending">Pending</option>
-                                <option value="failed">Failed</option>
+
+                    <div id="addSaleFields">
+                        <div class="mb-3">
+                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Client Name</label>
+                            <select id="addClientSelect" class="form-select mb-2" onchange="onAddClientSelectChange()">
+                                <option value="">Select saved client...</option>
+                                {% for c in clients %}
+                                <option value="{{ c.client_name }}" data-unpaid="{{ '%.2f'|format(c.unpaid_balance) }}"
+                                    data-limit="{{ '%.2f'|format(c.credit_limit) }}" data-status="{{ c.status }}"
+                                    data-delay="{{ c.delayed_payment_count or 0 }}"
+                                    data-max-boxes="{{ c.limited_max_boxes if c.limited_max_boxes is not none else '' }}"
+                                    data-warning="{{ '1' if c.is_warning else '0' }}"
+                                    data-unit-price="{{ '%.2f'|format(c.avg_box_price or 0) }}">
+                                    {{ c.client_name }}{% if c.status == 'cutoff' or (c.delayed_payment_count or 0) >= 3 %} [CUTOFF]{% elif c.status == 'limited' or (c.delayed_payment_count or 0) == 2 %} [LIMITED: MAX {{ c.limited_max_boxes }}]{% elif c.status == 'warning_1' or (c.delayed_payment_count or 0) == 1 %} [WARNING]{% endif %}
+                                </option>
+                                {% endfor %}
+                                <option value="__custom__">+ Other / Unlisted Client</option>
                             </select>
+                            <input type="text" name="client_name" id="addClientNameInput" class="form-control d-none"
+                                placeholder="Enter client name..." required>
+                            <div id="addClientCreditBanner" class="alert d-none py-2 px-3 mt-2 mb-0"
+                                style="font-size: 12px;"></div>
+                            {% if session.get("user_role") == "admin" %}
+                            <div id="addAdminOverrideWrap" class="form-check mt-2 d-none">
+                                <input class="form-check-input" type="checkbox" name="admin_override" value="1"
+                                    id="addAdminOverrideCheck">
+                                <label class="form-check-label text-danger fw-semibold" for="addAdminOverrideCheck"
+                                    style="font-size: 12px;">
+                                    Admin Override (allow Pending sale despite Cutoff / Credit Limit)
+                                </label>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Quantity Sold
+                                    (Boxes)</label>
+                                <input type="number" step="1" min="1" name="quantity_sold" class="form-control"
+                                    required>
+                                <div class="text-muted mt-1" style="font-size: 11px;">Consumes 17kg oil, 17 plastics per
+                                    box</div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Transaction Amount
+                                    (RM)</label>
+                                <input type="number" step="0.01" min="0" name="transaction_amount" class="form-control"
+                                    required>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Date</label>
+                                <input type="date" name="transaction_date" class="form-control"
+                                    value="{{ current_date|default(None) }}" required>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Due Date <span
+                                        class="fw-normal">(Optional)</span></label>
+                                <input type="date" name="due_date" class="form-control">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Status</label>
+                                <select name="transaction_status" class="form-select" required>
+                                    <option value="completed">Completed</option>
+                                    <option value="pending">Pending</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Recorded By</label>
+                            <input type="text" class="form-control"
+                                value="{{ session.get('user_name', 'User') }} (ID: {{ session.get('user_id', '-') }})"
+                                readonly tabindex="-1">
+                        </div>
+                    </div>
+
+                    <div id="addPurchaseFields" class="d-none">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="addSupplierChoice">Supplier Name</label>
+                                <select name="supplier_choice" id="addSupplierChoice" class="form-select" disabled>
+                                    <option value="">Select supplier...</option>
+                                    <option value="FGV">FGV</option>
+                                    <option value="Mr Han (Box)">Mr Han (Box)</option>
+                                    <option value="Mrs Vi (Plastic)">Mrs Vi (Plastic)</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <input type="text" name="custom_supplier_name" id="addCustomSupplierName"
+                                    class="form-control mt-2 d-none" placeholder="Enter custom supplier name"
+                                    maxlength="100" disabled>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="addItemChoice">Item / Description</label>
+                                <select name="item_choice" id="addItemChoice" class="form-select" disabled>
+                                    <option value="">Select item...</option>
+                                    <option value="Cooking Oil">Cooking Oil</option>
+                                    <option value="Box">Box</option>
+                                    <option value="Plastic Pack">Plastic Pack</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <input type="text" name="custom_item_description" id="addCustomItemDescription"
+                                    class="form-control mt-2 d-none" placeholder="Enter custom item / description"
+                                    maxlength="100" disabled>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="addPurchaseQuantity">Quantity</label>
+                                <input type="number" step="0.01" min="0.01" name="purchase_quantity"
+                                    id="addPurchaseQuantity" class="form-control" placeholder="e.g. 2.5" disabled>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="addUnitChoice">Unit</label>
+                                <select name="unit_choice" id="addUnitChoice" class="form-select" disabled>
+                                    <option value="tons">tons</option>
+                                    <option value="pieces">pieces</option>
+                                    <option value="packs">packs</option>
+                                    <option value="rolls">rolls</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <input type="text" name="custom_unit" id="addCustomUnit"
+                                    class="form-control mt-2 d-none" placeholder="Enter custom unit" maxlength="30"
+                                    disabled>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="addUnitCost">Unit Cost (RM) <span class="fw-normal">(Optional)</span></label>
+                                <input type="number" step="0.01" min="0" name="unit_cost" id="addUnitCost"
+                                    class="form-control" placeholder="Optional" disabled>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="addPurchaseAmount">Total Amount (RM)</label>
+                                <input type="number" step="0.01" min="0" name="purchase_amount" id="addPurchaseAmount"
+                                    class="form-control" placeholder="0.00" disabled>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3 mb-md-0">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="addPurchaseDate">Date</label>
+                                <input type="date" name="purchase_date" id="addPurchaseDate" class="form-control"
+                                    disabled>
+                            </div>
+                            <div class="col-md-6 mb-0">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Recorded
+                                    By</label>
+                                <input type="text" class="form-control"
+                                    value="{{ session.get('user_name', 'User') }} (ID: {{ session.get('user_id', '-') }})"
+                                    readonly tabindex="-1">
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -168,7 +433,7 @@
 </div>
 
 <div class="modal fade" id="editTransactionModal" tabindex="-1">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title fw-bold">Edit Transaction</h5>
@@ -178,37 +443,148 @@
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label text-muted fw-bold" style="font-size: 13px;">Client Name</label>
-                        <input type="text" name="client_name" id="editClient" class="form-control" required>
+                        <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                            for="editTransactionType">Transaction Type</label>
+                        <select name="transaction_type" id="editTransactionType" class="form-select" required>
+                            <option value="sale">Client Sale (Income)</option>
+                            <option value="purchase">Supplier Purchase (Expense)</option>
+                        </select>
                     </div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Quantity Sold (Boxes)</label>
-                            <input type="number" step="1" min="1" name="quantity_sold" id="editQuantity" class="form-control" required>
-                            <div class="text-muted mt-1" style="font-size: 11px;">Consumes 17kg oil, 17 plastics per box</div>
+
+                    <div id="editSaleFields">
+                        <div class="mb-3">
+                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Client Name</label>
+                            <input type="text" name="client_name" id="editClient" class="form-control" required>
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Transaction Amount (RM)</label>
-                            <input type="number" step="0.01" name="transaction_amount" id="editAmount" class="form-control" required>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Quantity Sold
+                                    (Boxes)</label>
+                                <input type="number" step="1" min="1" name="quantity_sold" id="editQuantity"
+                                    class="form-control" required>
+                                <div class="text-muted mt-1" style="font-size: 11px;">Consumes 17kg oil, 17 plastics per
+                                    box</div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Transaction Amount
+                                    (RM)</label>
+                                <input type="number" step="0.01" min="0" name="transaction_amount" id="editAmount"
+                                    class="form-control" required>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Date</label>
+                                <input type="date" name="transaction_date" id="editDate" class="form-control" required>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Due Date <span
+                                        class="fw-normal">(Optional)</span></label>
+                                <input type="date" name="due_date" id="editDueDate" class="form-control">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;">Status</label>
+                                <select name="transaction_status" id="editStatus" class="form-select" required>
+                                    <option value="completed">Completed</option>
+                                    <option value="pending">Pending</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Date</label>
-                            <input type="date" name="transaction_date" id="editDate" class="form-control" required>
+
+                    <div id="editPurchaseFields" class="d-none">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="editSupplierChoice">Supplier Name</label>
+                                <select name="supplier_choice" id="editSupplierChoice" class="form-select" disabled>
+                                    <option value="">Select supplier...</option>
+                                    <option value="FGV">FGV</option>
+                                    <option value="Mr Han (Box)">Mr Han (Box)</option>
+                                    <option value="Mrs Vi (Plastic)">Mrs Vi (Plastic)</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <input type="text" name="custom_supplier_name" id="editCustomSupplierName"
+                                    class="form-control mt-2 d-none" placeholder="Enter custom supplier name"
+                                    maxlength="100" disabled>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="editItemChoice">Item / Description</label>
+                                <select name="item_choice" id="editItemChoice" class="form-select" disabled>
+                                    <option value="">Select item...</option>
+                                    <option value="Cooking Oil">Cooking Oil</option>
+                                    <option value="Box">Box</option>
+                                    <option value="Plastic Pack">Plastic Pack</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <input type="text" name="custom_item_description" id="editCustomItemDescription"
+                                    class="form-control mt-2 d-none" placeholder="Enter custom item / description"
+                                    maxlength="100" disabled>
+                            </div>
                         </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label text-muted fw-bold" style="font-size: 13px;">Status</label>
-                            <select name="transaction_status" id="editStatus" class="form-select" required>
-                                <option value="completed">Completed</option>
-                                <option value="pending">Pending</option>
-                                <option value="failed">Failed</option>
-                            </select>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="editPurchaseQuantity">Quantity</label>
+                                <input type="number" step="0.01" min="0.01" name="purchase_quantity"
+                                    id="editPurchaseQuantity" class="form-control" disabled>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="editUnitChoice">Unit</label>
+                                <select name="unit_choice" id="editUnitChoice" class="form-select" disabled>
+                                    <option value="tons">tons</option>
+                                    <option value="pieces">pieces</option>
+                                    <option value="packs">packs</option>
+                                    <option value="rolls">rolls</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                                <input type="text" name="custom_unit" id="editCustomUnit"
+                                    class="form-control mt-2 d-none" placeholder="Enter custom unit" maxlength="30"
+                                    disabled>
+                            </div>
                         </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="editUnitCost">Unit Cost (RM) <span class="fw-normal">(Optional)</span></label>
+                                <input type="number" step="0.01" min="0" name="unit_cost" id="editUnitCost"
+                                    class="form-control" placeholder="Optional" disabled>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="editPurchaseAmount">Total Amount (RM)</label>
+                                <input type="number" step="0.01" min="0" name="purchase_amount" id="editPurchaseAmount"
+                                    class="form-control" disabled>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="editPurchaseDate">Date</label>
+                                <input type="date" name="purchase_date" id="editPurchaseDate" class="form-control"
+                                    disabled>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label text-muted fw-bold" style="font-size: 13px;"
+                                    for="editPurchaseStatus">Status</label>
+                                <select name="purchase_status" id="editPurchaseStatus" class="form-select" disabled>
+                                    <option value="completed">Completed</option>
+                                    <option value="pending">Pending</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label text-muted fw-bold" style="font-size: 13px;">Recorded By</label>
+                        <input type="text" id="editRecordedBy" class="form-control" readonly tabindex="-1">
                     </div>
                 </div>
                 <div class="modal-footer justify-content-between">
-                    <button type="button" class="btn btn-outline-danger" onclick="document.getElementById('deleteTransactionForm').submit()">Delete</button>
+                    <button type="button" class="btn btn-outline-danger"
+                        onclick="document.getElementById('deleteTransactionForm').submit()">Delete</button>
                     <div>
                         <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
                         <button type="submit" class="app-btn app-btn-primary border-0">Save Changes</button>
@@ -224,23 +600,334 @@
 </form>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Set default date for Add Modal
-    document.querySelector('#addTransactionModal [name="transaction_date"]').valueAsDate = new Date();
+    document.addEventListener('DOMContentLoaded', function () {
+        const today = new Date();
+        const addSaleDate = document.querySelector('#addSaleFields [name="transaction_date"]');
+        const addPurchaseDate = document.getElementById('addPurchaseDate');
+        if (addSaleDate) addSaleDate.valueAsDate = today;
+        if (addPurchaseDate) addPurchaseDate.valueAsDate = today;
 
-    const modal = document.getElementById('editTransactionModal');
-    modal.addEventListener('show.bs.modal', function(event) {
-        const button = event.relatedTarget;
-        const id = button.getAttribute('data-id');
-        document.getElementById('editTransactionForm').action = '/transactions/edit/' + id;
-        document.getElementById('deleteTransactionForm').action = '/transactions/delete/' + id;
-        
-        document.getElementById('editClient').value = button.getAttribute('data-client');
-        document.getElementById('editQuantity').value = button.getAttribute('data-quantity');
-        document.getElementById('editAmount').value = button.getAttribute('data-amount');
-        document.getElementById('editStatus').value = button.getAttribute('data-status');
-        document.getElementById('editDate').value = button.getAttribute('data-date');
+        function syncDueDateMin(txDateInput, dueDateInput) {
+            if (!txDateInput || !dueDateInput) return;
+            const txVal = txDateInput.value;
+            if (txVal) {
+                dueDateInput.min = txVal;
+                if (dueDateInput.value && dueDateInput.value < txVal) {
+                    dueDateInput.value = txVal;
+                }
+            } else {
+                dueDateInput.removeAttribute('min');
+            }
+        }
+
+        const addSaleDueDate = document.querySelector('#addSaleFields [name="due_date"]');
+        const editSaleDate = document.getElementById('editDate');
+        const editSaleDueDate = document.getElementById('editDueDate');
+
+        if (addSaleDate && addSaleDueDate) {
+            syncDueDateMin(addSaleDate, addSaleDueDate);
+            addSaleDate.addEventListener('change', function () {
+                syncDueDateMin(addSaleDate, addSaleDueDate);
+            });
+        }
+        if (editSaleDate && editSaleDueDate) {
+            editSaleDate.addEventListener('change', function () {
+                syncDueDateMin(editSaleDate, editSaleDueDate);
+            });
+        }
+
+        function syncOtherInput(selectEl, customInput, isSectionActive) {
+            if (!selectEl || !customInput) return;
+            const isOther = isSectionActive && selectEl.value === 'Other';
+            customInput.classList.toggle('d-none', !isOther);
+            customInput.disabled = !isOther;
+            customInput.required = isOther;
+            if (!isOther && selectEl.value !== 'Other') {
+                customInput.value = '';
+            }
+        }
+
+        function setSectionEnabled(section, enabled, requiredSelectors) {
+            if (!section) return;
+            section.classList.toggle('d-none', !enabled);
+            section.querySelectorAll('input, select, textarea').forEach(function (el) {
+                if (el.readOnly) return;
+                el.disabled = !enabled;
+                if (!enabled) {
+                    el.required = false;
+                }
+            });
+            if (enabled) {
+                requiredSelectors.forEach(function (sel) {
+                    const el = section.querySelector(sel);
+                    if (el) el.required = true;
+                });
+            }
+        }
+
+        function setupTransactionForm(prefix) {
+            const typeSelect = document.getElementById(prefix + 'TransactionType');
+            const saleSection = document.getElementById(prefix + 'SaleFields');
+            const purchaseSection = document.getElementById(prefix + 'PurchaseFields');
+
+            const saleQtyInput = saleSection ? saleSection.querySelector('[name="quantity_sold"]') : null;
+            const saleAmtInput = saleSection ? saleSection.querySelector('[name="transaction_amount"]') : null;
+
+            const supplierSelect = document.getElementById(prefix + 'SupplierChoice');
+            const customSupplier = document.getElementById(prefix + 'CustomSupplierName');
+            const itemSelect = document.getElementById(prefix + 'ItemChoice');
+            const customItem = document.getElementById(prefix + 'CustomItemDescription');
+            const unitSelect = document.getElementById(prefix + 'UnitChoice');
+            const customUnit = document.getElementById(prefix + 'CustomUnit');
+
+            const purchaseQtyInput = document.getElementById(prefix + 'PurchaseQuantity');
+            const unitCostInput = document.getElementById(prefix + 'UnitCost');
+            const purchaseAmtInput = document.getElementById(prefix + 'PurchaseAmount');
+
+            function syncAll() {
+                const isPurchase = typeSelect && typeSelect.value === 'purchase';
+                setSectionEnabled(saleSection, !isPurchase, [
+                    '[name="client_name"]',
+                    '[name="quantity_sold"]',
+                    '[name="transaction_amount"]',
+                    '[name="transaction_date"]',
+                    '[name="transaction_status"]'
+                ]);
+                setSectionEnabled(purchaseSection, isPurchase, [
+                    '[name="supplier_choice"]',
+                    '[name="item_choice"]',
+                    '[name="purchase_quantity"]',
+                    '[name="unit_choice"]',
+                    '[name="purchase_amount"]',
+                    '[name="purchase_date"]'
+                ]);
+                syncOtherInput(supplierSelect, customSupplier, isPurchase);
+                syncOtherInput(itemSelect, customItem, isPurchase);
+                syncOtherInput(unitSelect, customUnit, isPurchase);
+            }
+
+            if (typeSelect) {
+                typeSelect.addEventListener('change', syncAll);
+            }
+            if (supplierSelect) {
+                supplierSelect.addEventListener('change', function () {
+                    syncOtherInput(supplierSelect, customSupplier, typeSelect.value === 'purchase');
+                });
+            }
+            if (itemSelect) {
+                itemSelect.addEventListener('change', function () {
+                    syncOtherInput(itemSelect, customItem, typeSelect.value === 'purchase');
+                });
+            }
+            if (unitSelect) {
+                unitSelect.addEventListener('change', function () {
+                    syncOtherInput(unitSelect, customUnit, typeSelect.value === 'purchase');
+                });
+            }
+
+            if (saleQtyInput && saleAmtInput) {
+                saleQtyInput.addEventListener('input', function () {
+                    const rawValue = saleQtyInput.value.trim();
+                    if (rawValue === '') {
+                        saleAmtInput.value = '';
+                        return;
+                    }
+                    const quantity = Number(rawValue);
+                    if (Number.isFinite(quantity) && quantity >= 0) {
+                        saleAmtInput.value = (quantity * 42.50).toFixed(2);
+                    }
+                });
+            }
+
+            function recalcPurchaseTotal() {
+                if (!purchaseQtyInput || !unitCostInput || !purchaseAmtInput) return;
+                const rawQty = purchaseQtyInput.value.trim();
+                const rawCost = unitCostInput.value.trim();
+                if (rawQty === '' || rawCost === '') return;
+                const qty = Number(rawQty);
+                const cost = Number(rawCost);
+                if (Number.isFinite(qty) && qty >= 0 && Number.isFinite(cost) && cost >= 0) {
+                    purchaseAmtInput.value = (qty * cost).toFixed(2);
+                }
+            }
+
+            if (purchaseQtyInput) purchaseQtyInput.addEventListener('input', recalcPurchaseTotal);
+            if (unitCostInput) unitCostInput.addEventListener('input', recalcPurchaseTotal);
+
+            syncAll();
+            return { syncAll };
+        }
+
+        const addController = setupTransactionForm('add');
+        const editController = setupTransactionForm('edit');
+
+        function setSelectOrOther(selectEl, customInput, value) {
+            if (!selectEl || !customInput) return;
+            const options = Array.from(selectEl.options).map(o => o.value);
+            if (value && options.includes(value) && value !== 'Other') {
+                selectEl.value = value;
+                customInput.value = '';
+            } else if (value) {
+                selectEl.value = 'Other';
+                customInput.value = value;
+            } else {
+                selectEl.value = '';
+                customInput.value = '';
+            }
+        }
+
+        const editModal = document.getElementById('editTransactionModal');
+        if (editModal) {
+            editModal.addEventListener('show.bs.modal', function (event) {
+                const button = event.relatedTarget;
+                const id = button.getAttribute('data-id');
+                const txType = button.getAttribute('data-type') || 'sale';
+
+                document.getElementById('editTransactionForm').action = '/transactions/edit/' + id;
+                document.getElementById('deleteTransactionForm').action = '/transactions/delete/' + id;
+
+                document.getElementById('editTransactionType').value = txType;
+                document.getElementById('editRecordedBy').value = button.getAttribute('data-recorded-by') || 'System';
+
+                if (txType === 'sale') {
+                    document.getElementById('editClient').value = button.getAttribute('data-client') || '';
+                    document.getElementById('editQuantity').value = button.getAttribute('data-quantity') || '';
+                    document.getElementById('editAmount').value = button.getAttribute('data-amount') || '';
+                    document.getElementById('editStatus').value = button.getAttribute('data-status') || 'completed';
+                    document.getElementById('editDate').value = button.getAttribute('data-date') || '';
+                    document.getElementById('editDueDate').value = button.getAttribute('data-due-date') || '';
+                    syncDueDateMin(editSaleDate, editSaleDueDate);
+                } else {
+                    setSelectOrOther(
+                        document.getElementById('editSupplierChoice'),
+                        document.getElementById('editCustomSupplierName'),
+                        button.getAttribute('data-client') || ''
+                    );
+                    setSelectOrOther(
+                        document.getElementById('editItemChoice'),
+                        document.getElementById('editCustomItemDescription'),
+                        button.getAttribute('data-item') || ''
+                    );
+                    setSelectOrOther(
+                        document.getElementById('editUnitChoice'),
+                        document.getElementById('editCustomUnit'),
+                        button.getAttribute('data-unit') || 'tons'
+                    );
+                    document.getElementById('editPurchaseQuantity').value = button.getAttribute('data-quantity-value') || '';
+                    document.getElementById('editUnitCost').value = button.getAttribute('data-unit-cost') || '';
+                    document.getElementById('editPurchaseAmount').value = button.getAttribute('data-amount') || '';
+                    document.getElementById('editPurchaseDate').value = button.getAttribute('data-date') || '';
+                    document.getElementById('editPurchaseStatus').value = button.getAttribute('data-status') || 'completed';
+                }
+
+                editController.syncAll();
+            });
+        }
+
+        const addModal = document.getElementById('addTransactionModal');
+        if (addModal) {
+            addModal.addEventListener('show.bs.modal', function () {
+                addController.syncAll();
+                syncDueDateMin(addSaleDate, addSaleDueDate);
+                onAddClientSelectChange();
+            });
+        }
     });
-});
+
+    function onAddClientSelectChange() {
+        const select = document.getElementById('addClientSelect');
+        const input = document.getElementById('addClientNameInput');
+        const banner = document.getElementById('addClientCreditBanner');
+        const overrideWrap = document.getElementById('addAdminOverrideWrap');
+        const statusSelect = document.querySelector('#addSaleFields select[name="transaction_status"]');
+        if (!select || !input || !banner) return;
+
+        const val = select.value;
+        if (val === '__custom__') {
+            input.classList.remove('d-none');
+            input.value = '';
+            banner.classList.add('d-none');
+            if (overrideWrap) overrideWrap.classList.add('d-none');
+            return;
+        }
+
+        input.classList.add('d-none');
+        input.value = val;
+
+        const opt = select.options[select.selectedIndex];
+        if (!val || !opt) {
+            banner.classList.add('d-none');
+            if (overrideWrap) overrideWrap.classList.add('d-none');
+            return;
+        }
+
+        const unpaid = parseFloat(opt.getAttribute('data-unpaid') || '0');
+        const limit = parseFloat(opt.getAttribute('data-limit') || '0');
+        const status = opt.getAttribute('data-status') || 'active';
+        const delayCount = parseInt(opt.getAttribute('data-delay') || '0', 10);
+        const maxBoxes = opt.getAttribute('data-max-boxes');
+        const isWarning = opt.getAttribute('data-warning') === '1';
+
+        let msg = `Unpaid Balance: RM ${unpaid.toFixed(2)}`;
+        if (limit > 0) {
+            msg += ` / Credit Limit: RM ${limit.toFixed(2)}`;
+        }
+
+        banner.classList.remove('d-none', 'alert-danger', 'alert-warning', 'alert-info');
+        if (status === 'cutoff' || delayCount >= 3) {
+            banner.classList.add('alert-danger');
+            banner.innerHTML = `<strong>CUTOFF:</strong> ${msg}. Pending sales are blocked (use Completed/cash sale or Admin override).`;
+            if (overrideWrap) overrideWrap.classList.remove('d-none');
+        } else if (status === 'limited' || delayCount === 2) {
+            banner.classList.add('alert-warning');
+            banner.innerHTML = `<strong>2ND DELAY LIMIT (MAX ${maxBoxes || 0} BOXES):</strong> ${msg}. Pending sales are capped at ${maxBoxes || 0} boxes (use Completed/cash sale or Admin override for more).`;
+            if (overrideWrap) overrideWrap.classList.remove('d-none');
+        } else if (status === 'warning_1' || delayCount === 1) {
+            banner.classList.add('alert-warning');
+            banner.innerHTML = `<strong>1ST DELAY WARNING:</strong> ${msg}.`;
+            if (overrideWrap) overrideWrap.classList.add('d-none');
+        } else if (limit > 0 && unpaid >= limit) {
+            banner.classList.add('alert-danger');
+            banner.innerHTML = `<strong>CREDIT LIMIT REACHED:</strong> ${msg}. Pending sales are blocked unless Admin override is used.`;
+            if (overrideWrap) overrideWrap.classList.remove('d-none');
+        } else if (isWarning) {
+            banner.classList.add('alert-warning');
+            banner.innerHTML = `<strong>CREDIT WARNING:</strong> ${msg}.`;
+            if (overrideWrap) overrideWrap.classList.add('d-none');
+        } else {
+            banner.classList.add('alert-info');
+            banner.innerHTML = msg;
+            if (overrideWrap) overrideWrap.classList.add('d-none');
+        }
+
+        if (statusSelect && status === 'cutoff' && !overrideWrap) {
+            statusSelect.value = 'completed';
+        }
+        autoCalcAddSaleAmount();
+    }
+
+    function autoCalcAddSaleAmount() {
+        const select = document.getElementById('addClientSelect');
+        const qtyInput = document.querySelector('#addSaleFields input[name="quantity_sold"]');
+        const amtInput = document.querySelector('#addSaleFields input[name="transaction_amount"]');
+        if (!select || !qtyInput || !amtInput) return;
+        const opt = select.options[select.selectedIndex];
+        if (!opt || !select.value || select.value === '__custom__') return;
+        const unitPrice = parseFloat(opt.getAttribute('data-unit-price') || '0');
+        const qty = parseFloat(String(qtyInput.value || '').replace(/,/g, ''));
+        if (unitPrice > 0 && qty > 0) {
+            amtInput.value = (unitPrice * qty).toFixed(2);
+            if (window.formatCommaInputs) {
+                window.formatCommaInputs(document.getElementById('addSaleFields'));
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const qtyInput = document.querySelector('#addSaleFields input[name="quantity_sold"]');
+        if (qtyInput) {
+            qtyInput.addEventListener('input', autoCalcAddSaleAmount);
+        }
+    });
 </script>
 {% endblock %}

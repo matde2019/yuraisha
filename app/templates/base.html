@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en">
+
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,19 +8,20 @@
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        /* Ensure bottom elements on every page stop well above the floating clock */
+        .main-content-area {
+            padding-bottom: 72px !important;
+        }
+    </style>
 </head>
+
 <body class="{% block body_class %}{% endblock %}">
-    {% if session.get("user_id") and request.endpoint not in ['main.index', 'main.login', 'main.register'] %}
+    {% if session.get("user_id") and request.endpoint not in ['main.index', 'main.login'] %}
     <div class="app-layout">
         <aside class="app-sidebar">
             <div class="sidebar-brand-wrapper">
                 <a class="brand-lockup" href="{{ url_for('main.index') }}" aria-label="Yuraisha Bright home">
-                    <span class="brand-mark" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" role="img">
-                            <path d="M5 17.5 7.5 6l8.7 2.2-1.8 3.7 4.6 2.4-1 2.2-5-1.8-2 4.8H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                            <path d="M5 17.5h12.5M7.5 6 4.8 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-                        </svg>
-                    </span>
                     <span>
                         <span class="brand-name">Yuraisha Bright</span>
                         <span class="brand-subtitle">Sdn. Bhd.</span>
@@ -28,56 +30,112 @@
             </div>
 
             <nav class="sidebar-nav">
-                <a href="{{ url_for('main.dashboard') }}" class="nav-item {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                <a href="{{ url_for('main.dashboard') }}"
+                    class="nav-item {% if request.endpoint == 'main.dashboard' %}active{% endif %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                    </svg>
                     Dashboard
                 </a>
-                <a href="{{ url_for('main.inventory') }}" class="nav-item {% if request.endpoint == 'main.inventory' %}active{% endif %}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
-                    Inventory
+                <a href="{{ url_for('main.inventory') }}"
+                    class="nav-item {% if request.endpoint == 'main.inventory' %}active{% endif %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path
+                            d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z">
+                        </path>
+                        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                        <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                    </svg>
+                    <span>Inventory &amp; Calculator</span>
                 </a>
-                <a href="{{ url_for('main.usage') }}" class="nav-item {% if request.endpoint == 'main.usage' %}active{% endif %}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2" ry="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="4"></line><line x1="15" y1="1" x2="15" y2="4"></line><line x1="9" y1="20" x2="9" y2="23"></line><line x1="15" y1="20" x2="15" y2="23"></line><line x1="20" y1="9" x2="23" y2="9"></line><line x1="20" y1="14" x2="23" y2="14"></line><line x1="1" y1="9" x2="4" y2="9"></line><line x1="1" y1="14" x2="4" y2="14"></line></svg>
-                    Usage Calculation
-                </a>
-                <a href="{{ url_for('main.tracking') }}" class="nav-item {% if request.endpoint == 'main.tracking' %}active{% endif %}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                <a href="{{ url_for('main.tracking') }}"
+                    class="nav-item {% if request.endpoint == 'main.tracking' %}active{% endif %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
+                    </svg>
                     Tracking
                 </a>
-                <a href="{{ url_for('main.transactions') }}" class="nav-item {% if request.endpoint == 'main.transactions' %}active{% endif %}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                <a href="{{ url_for('main.transactions') }}"
+                    class="nav-item {% if request.endpoint in ['main.transactions', 'main.clients', 'main.payments'] %}active{% endif %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                        <polyline points="10 9 9 9 8 9"></polyline>
+                    </svg>
                     Transactions
                 </a>
-                <a href="{{ url_for('main.alerts') }}" class="nav-item {% if request.endpoint == 'main.alerts' %}active{% endif %}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                <a href="{{ url_for('main.alerts') }}"
+                    class="nav-item {% if request.endpoint == 'main.alerts' %}active{% endif %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
                     <span class="nav-label">Notifications</span>
-                    {% if unread_alerts_count %}
-                    <span class="nav-alert-badge" aria-label="{{ unread_alerts_count }} unread notifications">{{ unread_alerts_count if unread_alerts_count < 100 else "99+" }}</span>
-                    {% endif %}
+                    <span class="nav-alert-badge{% if not unread_alerts_count %} d-none{% endif %}"
+                        data-alert-count-badge aria-label="{{ unread_alerts_count }} unread notifications">{{
+                        unread_alerts_count if unread_alerts_count < 100 else "99+" }}</span>
                 </a>
                 {% if session.get("user_role") == "admin" %}
-                <a href="{{ url_for('main.admin_users') }}" class="nav-item {% if request.endpoint == 'main.admin_users' %}active{% endif %}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                <a href="{{ url_for('main.admin_users') }}"
+                    class="nav-item {% if request.endpoint == 'main.admin_users' %}active{% endif %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
                     Users
                 </a>
                 {% endif %}
-                <a href="{{ url_for('main.reports') }}" class="nav-item {% if request.endpoint == 'main.reports' %}active{% endif %}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+                <a href="{{ url_for('main.reports') }}"
+                    class="nav-item {% if request.endpoint == 'main.reports' %}active{% endif %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <line x1="18" y1="20" x2="18" y2="10"></line>
+                        <line x1="12" y1="20" x2="12" y2="4"></line>
+                        <line x1="6" y1="20" x2="6" y2="14"></line>
+                    </svg>
                     Reports
                 </a>
             </nav>
 
             <div class="sidebar-footer">
-                <a href="{{ url_for('main.profile') }}" class="nav-item {% if request.endpoint == 'main.profile' %}active{% endif %}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"></path><circle cx="12" cy="7" r="4"></circle></svg>
+                <a href="{{ url_for('main.profile') }}"
+                    class="nav-item {% if request.endpoint == 'main.profile' %}active{% endif %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M20 21a8 8 0 0 0-16 0"></path>
+                        <circle cx="12" cy="7" r="4"></circle>
+                    </svg>
                     Profile
                 </a>
-                <button id="themeToggleBtn" class="nav-item" style="background: none; border: none; width: 100%; text-align: left; cursor: pointer;">
-                    <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                <button id="themeToggleBtn" class="nav-item"
+                    style="background: none; border: none; width: 100%; text-align: left; cursor: pointer;">
+                    <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
                     <span id="themeText">Dark Mode</span>
                 </button>
                 <a href="{{ url_for('main.logout') }}" class="nav-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                        stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
                     Logout
                 </a>
             </div>
@@ -85,19 +143,19 @@
 
         <main class="app-main">
             {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    <div class="flash-stack">
-                    {% for category, message in messages %}
-                        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                            {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    {% endfor %}
-                    </div>
-                {% endif %}
+            {% if messages %}
+            <div class="flash-stack">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
             {% endwith %}
 
-            <div class="main-content-area py-4 px-4 px-md-5">
+            <div class="main-content-area pt-4 px-4 px-md-5">
                 {% block content %}{% endblock %}
             </div>
         </main>
@@ -109,8 +167,10 @@
             <a class="navbar-brand brand-lockup" href="{{ url_for('main.index') }}" aria-label="Yuraisha Bright home">
                 <span class="brand-mark" aria-hidden="true">
                     <svg viewBox="0 0 24 24" role="img">
-                        <path d="M5 17.5 7.5 6l8.7 2.2-1.8 3.7 4.6 2.4-1 2.2-5-1.8-2 4.8H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                        <path d="M5 17.5h12.5M7.5 6 4.8 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <path d="M5 17.5 7.5 6l8.7 2.2-1.8 3.7 4.6 2.4-1 2.2-5-1.8-2 4.8H5Z" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                        <path d="M5 17.5h12.5M7.5 6 4.8 4" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" />
                     </svg>
                 </span>
                 <span>
@@ -118,31 +178,29 @@
                     <span class="brand-subtitle">Sdn. Bhd.</span>
                 </span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse" id="mainNavbar">
                 <ul class="navbar-nav ms-auto">
                     {% if session.get("user_id") %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('main.dashboard') }}">Dashboard</a>
-                        </li>
-                        <li class="nav-item">
-                            <span class="navbar-text px-lg-2">
-                                {{ session.get("user_name") }} ({{ session.get("user_role", "")|title }})
-                            </span>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('main.logout') }}">Logout</a>
-                        </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('main.dashboard') }}">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <span class="navbar-text px-lg-2">
+                            {{ session.get("user_name") }} ({{ session.get("user_role", "")|title }})
+                        </span>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('main.logout') }}">Logout</a>
+                    </li>
                     {% else %}
-                        <li class="nav-item">
-                            <a class="nav-link" href="{{ url_for('main.login') }}">Sign In</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link nav-register" href="{{ url_for('main.register') }}">Register</a>
-                        </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('main.login') }}">Sign In</a>
+                    </li>
                     {% endif %}
                 </ul>
             </div>
@@ -150,26 +208,26 @@
     </nav>
     {% endblock %}
 
-    <main class="{% block main_class %}container py-4{% endblock %}">
+    <main class="{% block main_class %}container py-4{% endblock %}" style="padding-bottom: 72px !important;">
         {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                <div class="flash-stack">
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                {% endfor %}
-                </div>
-            {% endif %}
+        {% if messages %}
+        <div class="flash-stack">
+            {% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
         {% endwith %}
 
         {% block non_dashboard_content %}{% endblock %}
-        {% if not (session.get("user_id") and request.endpoint not in ['main.index', 'main.login', 'main.register']) %}
-            {% if request.endpoint in ['main.index', 'main.login', 'main.register'] %}
-                <!-- Render content inside main for these routes since they were built for this layout -->
-                {{ self.content() }}
-            {% endif %}
+        {% if not (session.get("user_id") and request.endpoint not in ['main.index', 'main.login']) %}
+        {% if request.endpoint in ['main.index', 'main.login'] %}
+        <!-- Render content inside main for these routes since they were built for this layout -->
+        {{ self.content() }}
+        {% endif %}
         {% endif %}
     </main>
 
@@ -179,8 +237,10 @@
             <div class="footer-brand">
                 <span class="brand-mark brand-mark-small" aria-hidden="true">
                     <svg viewBox="0 0 24 24" role="img">
-                        <path d="M5 17.5 7.5 6l8.7 2.2-1.8 3.7 4.6 2.4-1 2.2-5-1.8-2 4.8H5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                        <path d="M5 17.5h12.5M7.5 6 4.8 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                        <path d="M5 17.5 7.5 6l8.7 2.2-1.8 3.7 4.6 2.4-1 2.2-5-1.8-2 4.8H5Z" fill="none"
+                            stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                        <path d="M5 17.5h12.5M7.5 6 4.8 4" fill="none" stroke="currentColor" stroke-width="1.8"
+                            stroke-linecap="round" />
                     </svg>
                 </span>
                 <span>Yuraisha Bright Sdn. Bhd.</span>
@@ -199,7 +259,10 @@
     {% if session.get("user_id") and latest_unread_alert %}
     <div class="notification-popup" data-notification-popup data-notification-id="{{ latest_unread_alert.id }}" hidden>
         <div class="notification-popup-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
         </div>
         <div class="notification-popup-content">
             <div class="notification-popup-meta">
@@ -210,11 +273,62 @@
             <p>{{ latest_unread_alert.message }}</p>
             <a href="{{ url_for('main.alerts') }}" data-notification-view>View notifications</a>
         </div>
-        <button class="notification-popup-close" type="button" data-notification-dismiss aria-label="Dismiss notification">
+        <button class="notification-popup-close" type="button" data-notification-dismiss
+            aria-label="Dismiss notification">
             <span aria-hidden="true">&times;</span>
         </button>
     </div>
     {% endif %}
+
+    <!-- Global Real-Time Clock (compact, tucked at very bottom-right) -->
+    <div id="globalLiveClock" style="
+        position: fixed;
+        bottom: 6px;
+        right: 10px;
+        z-index: 9999;
+        background: var(--sidebar-bg, rgba(15,27,59,0.92));
+        color: #e2e8f0;
+        border: 1px solid rgba(255,255,255,0.1);
+        border-radius: 8px;
+        padding: 4px 10px 4px 9px;
+        font-size: 11px;
+        font-family: 'Inter', 'Segoe UI', monospace;
+        letter-spacing: 0.03em;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        pointer-events: none;
+        user-select: none;
+    ">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2"
+            style="width:12px;height:12px;flex-shrink:0;">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+        <span id="globalClockDate" style="color:#94a3b8;font-size:11px;"></span>
+        <span id="globalClockTime" style="font-weight:700;font-size:12px;color:#e2e8f0;letter-spacing:0.06em;"></span>
+    </div>
+    <script>
+        (function () {
+            function updateClock() {
+                const now = new Date();
+                const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                const dateStr = days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()] + ' ' + now.getFullYear();
+                const h = String(now.getHours()).padStart(2, '0');
+                const m = String(now.getMinutes()).padStart(2, '0');
+                const s = String(now.getSeconds()).padStart(2, '0');
+                const timeStr = h + ':' + m + ':' + s;
+                const d = document.getElementById('globalClockDate');
+                const t = document.getElementById('globalClockTime');
+                if (d) d.textContent = dateStr;
+                if (t) t.textContent = timeStr;
+            }
+            updateClock();
+            setInterval(updateClock, 1000);
+        })();
+    </script>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ url_for('static', filename='js/script.js') }}"></script>
@@ -239,7 +353,7 @@
                 const icon = document.getElementById('themeIcon');
                 const text = document.getElementById('themeText');
                 if (!icon || !text) return;
-                
+
                 if (theme === 'dark') {
                     icon.innerHTML = '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>';
                     text.innerText = 'Light Mode';
@@ -249,12 +363,248 @@
                 }
             }
         });
-        
+
         // Immediate apply to prevent flash
         const savedTheme = localStorage.getItem('theme');
         if (savedTheme) {
             document.documentElement.setAttribute('data-theme', savedTheme);
         }
     </script>
+
+    {% if session.get("user_id") %}
+    <div class="modal fade" id="remindClientModal" tabindex="-1" aria-labelledby="remindClientModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h5 class="modal-title fw-bold" id="remindClientModalLabel">Remind Client</h5>
+                        <div class="text-muted" id="remindClientSubtitle" style="font-size: 12px;"></div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <label class="form-label fw-bold" for="remindMessageText" style="font-size: 13px;">Ready-to-Copy
+                        Payment Reminder</label>
+                    <textarea id="remindMessageText" class="form-control" rows="7"></textarea>
+                    <div id="remindCopyFeedback" class="text-success fw-semibold mt-2 d-none" style="font-size: 12px;">
+                        Reminder message copied to clipboard.</div>
+                </div>
+                <div class="modal-footer justify-content-between flex-wrap gap-2">
+                    <div class="d-flex gap-2">
+                        <a id="remindWhatsappLink" href="#" target="_blank" rel="noopener noreferrer"
+                            class="btn btn-sm btn-success">WhatsApp</a>
+                        <a id="remindEmailLink" href="#" class="btn btn-sm btn-outline-primary">Email</a>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-light border" data-bs-dismiss="modal">Close</button>
+                        <button type="button" id="remindCopyBtn" class="app-btn app-btn-primary py-1 px-3 border-0"
+                            style="min-height: 32px; font-size: 13px;">Copy Message</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        (function () {
+            const remindModal = document.getElementById('remindClientModal');
+            const messageBox = document.getElementById('remindMessageText');
+            const subtitleEl = document.getElementById('remindClientSubtitle');
+            const copyBtn = document.getElementById('remindCopyBtn');
+            const copyFeedback = document.getElementById('remindCopyFeedback');
+            const waLink = document.getElementById('remindWhatsappLink');
+            const emailLink = document.getElementById('remindEmailLink');
+            let activeTxId = '';
+
+            function syncShareLinks() {
+                if (!messageBox) return;
+                const text = messageBox.value || '';
+                if (waLink) {
+                    waLink.href = 'https://wa.me/?text=' + encodeURIComponent(text);
+                }
+                if (emailLink) {
+                    const subject = activeTxId ? 'Payment Reminder - ' + activeTxId : 'Payment Reminder';
+                    emailLink.href = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+                }
+            }
+
+            if (remindModal) {
+                remindModal.addEventListener('show.bs.modal', function (event) {
+                    const btn = event.relatedTarget;
+                    if (!btn) return;
+                    const client = btn.getAttribute('data-client') || 'Valued Client';
+                    const txId = btn.getAttribute('data-tx-id') || '';
+                    const amount = btn.getAttribute('data-amount') || '0.00';
+                    const days = Number(btn.getAttribute('data-days') || 0);
+                    const dayLabel = days === 1 ? '1 day' : days + ' days';
+                    activeTxId = txId;
+
+                    if (subtitleEl) {
+                        subtitleEl.textContent = client + ' · ' + txId + ' · RM ' + amount + ' (' + dayLabel + ' delayed)';
+                    }
+                    if (messageBox) {
+                        messageBox.value =
+                            'Dear ' + client + ',\n\n' +
+                            'This is a friendly reminder regarding your pending payment for Transaction ' + txId +
+                            ' (Amount: RM ' + amount + '), which is currently delayed by ' + dayLabel + '.\n\n' +
+                            'Kindly arrange payment at your earliest convenience. Please let us know if you have already completed the transfer.\n\n' +
+                            'Thank you,\nYuraisha Bright Sdn. Bhd.';
+                    }
+                    if (copyFeedback) copyFeedback.classList.add('d-none');
+                    syncShareLinks();
+                });
+            }
+
+            if (messageBox) {
+                messageBox.addEventListener('input', syncShareLinks);
+            }
+
+            if (copyBtn && messageBox) {
+                copyBtn.addEventListener('click', function () {
+                    const text = messageBox.value;
+                    const showCopied = function () {
+                        if (copyFeedback) copyFeedback.classList.remove('d-none');
+                    };
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(text).then(showCopied).catch(function () {
+                            messageBox.select();
+                            document.execCommand('copy');
+                            showCopied();
+                        });
+                    } else {
+                        messageBox.select();
+                        document.execCommand('copy');
+                        showCopied();
+                    }
+                });
+            }
+
+            function syncAlertBadges(unreadCount) {
+                const label = unreadCount < 100 ? String(unreadCount) : '99+';
+                document.querySelectorAll('[data-alert-count-badge]').forEach(function (badge) {
+                    badge.textContent = label;
+                    badge.setAttribute('aria-label', unreadCount + ' unread notifications');
+                    badge.classList.toggle('d-none', unreadCount <= 0);
+                });
+                document.querySelectorAll('[data-bell-unread-label]').forEach(function (el) {
+                    el.textContent = unreadCount + ' unread';
+                });
+                document.querySelectorAll('[data-unread-summary-count]').forEach(function (el) {
+                    el.textContent = String(unreadCount);
+                });
+                if (unreadCount <= 0) {
+                    document.querySelectorAll('[data-alert-mark-all-form]').forEach(function (form) {
+                        form.classList.add('d-none');
+                    });
+                }
+            }
+
+            document.addEventListener('submit', function (event) {
+                const markReadForm = event.target.closest('[data-alert-mark-read-form]');
+                const markAllForm = event.target.closest('[data-alert-mark-all-form]');
+                const form = markReadForm || markAllForm;
+                if (!form || !window.fetch) return;
+
+                event.preventDefault();
+                fetch(form.action, {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'fetch' },
+                    body: new FormData(form),
+                    credentials: 'same-origin'
+                })
+                    .then(function (res) { return res.ok ? res.json() : Promise.reject(); })
+                    .then(function (data) {
+                        if (!data || !data.ok) return;
+                        if (markReadForm && data.notification_id) {
+                            document.querySelectorAll('[data-alert-item="' + data.notification_id + '"]').forEach(function (item) {
+                                item.classList.add('opacity-75', 'alert-read');
+                                const statusPill = item.querySelector('.alert-header .badge');
+                                if (statusPill) {
+                                    statusPill.classList.remove('bg-primary');
+                                    statusPill.classList.add('bg-secondary');
+                                    statusPill.textContent = 'Read';
+                                }
+                                const readForm = item.querySelector('[data-alert-mark-read-form]');
+                                if (readForm) readForm.remove();
+                            });
+                        } else if (markAllForm) {
+                            document.querySelectorAll('[data-alert-item]').forEach(function (item) {
+                                item.classList.add('opacity-75', 'alert-read');
+                                const statusPill = item.querySelector('.alert-header .badge');
+                                if (statusPill) {
+                                    statusPill.classList.remove('bg-primary');
+                                    statusPill.classList.add('bg-secondary');
+                                    statusPill.textContent = 'Read';
+                                }
+                                const readForm = item.querySelector('[data-alert-mark-read-form]');
+                                if (readForm) readForm.remove();
+                            });
+                        }
+                        if (typeof data.unread_count === 'number') {
+                            syncAlertBadges(data.unread_count);
+                        }
+                    })
+                    .catch(function () {
+                        form.submit();
+                    });
+            });
+        })();
+    </script>
+    {% endif %}
+    <script>
+        (function () {
+            function formatWithCommas(raw, allowDecimal) {
+                if (!raw) return '';
+                let cleaned = String(raw).replace(/,/g, '');
+                if (allowDecimal) {
+                    cleaned = cleaned.replace(/[^0-9.]/g, '');
+                    const parts = cleaned.split('.');
+                    const intPart = parts[0] ? parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '';
+                    if (parts.length > 1) {
+                        return intPart + '.' + parts.slice(1).join('');
+                    }
+                    return intPart;
+                }
+                cleaned = cleaned.replace(/[^0-9]/g, '');
+                return cleaned.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            }
+
+            function formatInputElement(input) {
+                const allowDecimal = input.getAttribute('data-comma-number') === 'decimal';
+                if (input.value !== '') {
+                    input.value = formatWithCommas(input.value, allowDecimal);
+                }
+            }
+
+            window.formatCommaInputs = function (root) {
+                (root || document).querySelectorAll('input[data-comma-number]').forEach(formatInputElement);
+            };
+
+            document.addEventListener('DOMContentLoaded', function () {
+                document.querySelectorAll('input[type="number"]').forEach(function (input) {
+                    const step = input.getAttribute('step') || '';
+                    const allowDecimal = step === 'any' || step.includes('.');
+                    input.setAttribute('data-comma-number', allowDecimal ? 'decimal' : 'int');
+                    input.type = 'text';
+                    input.setAttribute('inputmode', allowDecimal ? 'decimal' : 'numeric');
+                    formatInputElement(input);
+                    input.addEventListener('input', function () {
+                        const formatted = formatWithCommas(input.value, allowDecimal);
+                        if (input.value !== formatted) {
+                            input.value = formatted;
+                        }
+                    });
+                    input.addEventListener('blur', function () {
+                        formatInputElement(input);
+                    });
+                });
+
+                document.addEventListener('shown.bs.modal', function (event) {
+                    window.formatCommaInputs(event.target);
+                });
+            });
+        })();
+    </script>
 </body>
+
 </html>

@@ -6,6 +6,8 @@
 <div class="top-bar mb-4">
     <h1 class="page-title">Reports</h1>
     <div class="top-bar-actions">
+        {% include "_cpo_ticker.html" %}
+        {% include "_overdue_bell.html" %}
         <a class="user-profile" href="{{ url_for('main.profile') }}" aria-label="Open profile">
             <div class="user-avatar">{{ session.get("user_name", "U")[0] | upper }}</div>
             <div class="user-info">
@@ -16,12 +18,14 @@
     </div>
 </div>
 
-<div class="d-flex justify-content-between align-items-center mb-4 pb-2">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-2">
     <div>
         <h2 class="fw-bold mb-1" style="font-size: 28px;">{{ report_title }}</h2>
-        <p class="text-muted mb-0">Generate inventory, delivery, and transaction reports.</p>
+        <p class="text-muted mb-0">View live inventory, delivery, transaction, and subsidy reports on-screen or export
+            to CSV.</p>
     </div>
-    <a class="app-btn app-btn-primary py-1 px-3" href="{{ url_for('main.reports_export', type=report_type, start=start, end=end) }}">Export CSV</a>
+    <a class="app-btn app-btn-primary py-1 px-3"
+        href="{{ url_for('main.reports_export', type=report_type, start=start, end=end) }}">Export to CSV</a>
 </div>
 
 <div class="card shadow-sm mb-4">
@@ -30,9 +34,14 @@
             <div>
                 <label class="form-label fw-bold">Report Type</label>
                 <select class="form-select" name="type">
-                    <option value="inventory" {% if report_type == 'inventory' %}selected{% endif %}>Inventory Report</option>
-                    <option value="delivery" {% if report_type == 'delivery' %}selected{% endif %}>Delivery Log Report</option>
-                    <option value="transaction" {% if report_type == 'transaction' %}selected{% endif %}>Transaction Report</option>
+                    <option value="inventory" {% if report_type=='inventory' %}selected{% endif %}>Inventory Report
+                    </option>
+                    <option value="delivery" {% if report_type=='delivery' %}selected{% endif %}>Delivery Log Report
+                    </option>
+                    <option value="transaction" {% if report_type=='transaction' %}selected{% endif %}>Transaction
+                        Report</option>
+                    <option value="subsidy" {% if report_type=='subsidy' %}selected{% endif %}>Government Subsidy Report
+                    </option>
                 </select>
             </div>
             <div>
@@ -43,37 +52,305 @@
                 <label class="form-label fw-bold">End Date</label>
                 <input class="form-control" type="date" name="end" value="{{ end }}">
             </div>
-            <div class="d-flex align-items-end">
-                <button class="app-btn app-btn-outline w-100" type="submit">Generate</button>
+            <div class="d-flex align-items-end gap-2">
+                <button class="app-btn app-btn-outline w-100" type="submit">View Report</button>
+                {% if start or end %}
+                <a class="btn btn-light border" href="{{ url_for('main.reports', type=report_type) }}">Clear</a>
+                {% endif %}
             </div>
         </form>
     </div>
 </div>
 
-<div class="data-table-wrapper">
-    <div class="table-header-controls">
-        <h5 class="m-0 fw-bold">{{ report_title }}</h5>
-        <span class="text-muted" style="font-size: 13px;">{{ rows|length }} rows</span>
+<div class="row g-4 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-title">Total Client Sales</div>
+            <div class="stat-value text-success">RM {{ "{:,.2f}".format(summary.total_sales) }}</div>
+            <div class="text-muted" style="font-size: 12px;">{{ summary.sales_count }} sales &middot; Pending: RM {{
+                "{:,.2f}".format(summary.pending_sales) }}</div>
+            <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2">
+                    <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+                    <polyline points="17 6 23 6 23 12"></polyline>
+                </svg></div>
+        </div>
     </div>
-    <table class="data-table">
-        <thead>
-            <tr>
-                {% for column in columns %}
-                <th>{{ column }}</th>
-                {% endfor %}
-            </tr>
-        </thead>
-        <tbody>
-            {% for row in rows %}
-            <tr>
-                {% for cell in row %}
-                <td {% if loop.index == 1 %}class="text-muted"{% endif %}>{{ cell if cell is not none else "-" }}</td>
-                {% endfor %}
-            </tr>
-            {% else %}
-            <tr><td colspan="{{ columns|length or 1 }}" class="text-center text-muted py-4">No report data found.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-{% endblock %}
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-title">Total Supplier Expenses</div>
+            <div class="stat-value text-danger">RM {{ "{:,.2f}".format(summary.total_expenses) }}</div>
+            <div class="text-muted" style="font-size: 12px;">{{ summary.purchase_count }} supplier purchases</div>
+            <div class="stat-icon icon-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="16" y1="13" x2="8" y2="13"></line>
+                    <line x1="16" y1="17" x2="8" y2="17"></line>
+                </svg></div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="stat-card">
+            <div class="stat-title">Net Profit</div>
+            <div class="stat-value {% if summary.net_profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                {{ '-' if summary.net_profit < 0 else '' }}RM {{ "{:,.2f}" .format(summary.net_profit|abs) }} </div>
+                    <div class="text-muted" style="font-size: 12px;">Client Sales &minus; Supplier Expenses</div>
+                    <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg></div>
+            </div>
+        </div>
+        <div class="col-md-6 col-xl-3">
+            <div class="stat-card">
+                <div class="stat-title">Subsidy Status ({{ summary.subsidy_year }})</div>
+                <div class="stat-value">{{ summary.subsidy_paid_count }}/12 Paid</div>
+                <div class="{% if summary.subsidy_overdue_count > 0 %}text-danger fw-bold{% else %}text-success fw-semibold{% endif %}"
+                    style="font-size: 12px;">
+                    {% if summary.subsidy_overdue_count > 0 %}
+                    {{ summary.subsidy_overdue_count }} overdue &middot; {{ summary.subsidy_status_note }}
+                    {% else %}
+                    {{ summary.subsidy_status_note }}
+                    {% endif %}
+                </div>
+                <div
+                    class="stat-icon {% if summary.subsidy_overdue_count > 0 %}icon-red{% else %}icon-green{% endif %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Predictive Cash Flow & Linear Regression Trendline Card -->
+    <div class="card shadow-sm mb-4" style="border-radius: 14px; border: 1px solid #e2e8f0;">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                <div>
+                    <div class="d-flex align-items-center gap-2">
+                        <h5 class="fw-bold m-0" style="font-size: 18px;">Sales &amp; Expense Trend Forecast (Linear
+                            Regression)</h5>
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle"
+                            style="font-size: 11px;">Least-Squares Trend</span>
+                    </div>
+                    <p class="text-muted m-0 mt-1" style="font-size: 13px;">
+                        Compares actual monthly Money In vs. Money Out against linear regression trendlines to project
+                        next month's cash flow.
+                    </p>
+                </div>
+                <div class="d-flex flex-wrap gap-3">
+                    <div class="px-3 py-2 rounded" style="background: #f0fdf4; border: 1px solid #bbf7d0;">
+                        <div class="text-muted" style="font-size: 11px; font-weight: 600;">Projected Sales ({{
+                            summary.regression.forecast_label }})</div>
+                        <div class="fw-bold text-success" style="font-size: 16px;">RM {{
+                            "{:,.2f}".format(summary.regression.forecast_sales) }}</div>
+                        <div style="font-size: 11px; color: #15803d;">
+                            Slope: {{ '+' if summary.regression.sales_slope >= 0 else '' }}RM {{
+                            "{:,.2f}".format(summary.regression.sales_slope) }}/mo
+                        </div>
+                    </div>
+                    <div class="px-3 py-2 rounded" style="background: #fef2f2; border: 1px solid #fecaca;">
+                        <div class="text-muted" style="font-size: 11px; font-weight: 600;">Projected Expenses ({{
+                            summary.regression.forecast_label }})</div>
+                        <div class="fw-bold text-danger" style="font-size: 16px;">RM {{
+                            "{:,.2f}".format(summary.regression.forecast_expenses) }}</div>
+                        <div style="font-size: 11px; color: #b91c1c;">
+                            Slope: {{ '+' if summary.regression.expenses_slope >= 0 else '' }}RM {{
+                            "{:,.2f}".format(summary.regression.expenses_slope) }}/mo
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="position: relative; height: 260px; width: 100%;">
+                <canvas id="regressionTrendChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="data-table-wrapper">
+        <div class="table-header-controls">
+            <div>
+                <h5 class="m-0 fw-bold">{{ report_title }}</h5>
+                <span class="text-muted" style="font-size: 13px;">
+                    {{ rows|length }} row{{ 's' if rows|length != 1 else '' }}
+                    {% if start or end %}
+                    &middot; Filtered: {{ start or 'Start' }} to {{ end or 'Present' }}
+                    {% endif %}
+                </span>
+            </div>
+            <a class="app-btn app-btn-primary py-1 px-3"
+                href="{{ url_for('main.reports_export', type=report_type, start=start, end=end) }}">Export to CSV</a>
+        </div>
+        <div class="table-responsive">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        {% for column in columns %}
+                        <th>{{ column }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        {% for cell in row %}
+                        {% set col_name = columns[loop.index0] if loop.index0 < columns|length else '' %} {% set
+                            cell_str=(cell|string)|lower if cell is not none else '' %} <td {% if loop.index==1
+                            %}class="text-muted" {% endif %}>
+                            {% if col_name == 'Type' %}
+                            {% if cell == 'Client Sale' %}
+                            <span class="status-badge status-in-stock">Client Sale</span>
+                            {% else %}
+                            <span class="status-badge status-out-of-stock">Supplier Purchase</span>
+                            {% endif %}
+                            {% elif col_name == 'Status' %}
+                            {% if cell_str in ['completed', 'received', 'paid'] %}
+                            <span class="status-badge status-in-stock">{{ cell|title }}</span>
+                            {% elif cell_str == 'pending' %}
+                            <span class="status-badge status-low-stock">{{ cell|title }}</span>
+                            {% else %}
+                            <span class="status-badge status-out-of-stock">{{ cell|title }}</span>
+                            {% endif %}
+                            {% elif col_name == 'Delay Alert' and cell and cell != 'On Track' %}
+                            <span class="text-danger fw-bold">{{ cell }}</span>
+                            {% elif col_name == 'Amount (RM)' and cell is not none %}
+                            <span class="fw-bold">RM {{ "{:,.2f}".format(cell|float) }}</span>
+                            {% else %}
+                            {{ cell if cell is not none else "-" }}
+                            {% endif %}
+                            </td>
+                            {% endfor %}
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="{{ columns|length or 1 }}" class="text-center text-muted py-4">No report data
+                            found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% if rows %}
+                <tfoot>
+                    <tr>
+                        <td colspan="{{ columns|length }}" class="px-4 py-3"
+                            style="background: var(--panel); font-size: 13px;">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                                <span><strong>Summary Totals:</strong> Total Client Sales <strong
+                                        class="text-success">RM {{ "{:,.2f}".format(summary.total_sales) }}</strong>
+                                    &middot; Total Supplier Expenses <strong class="text-danger">RM {{
+                                        "{:,.2f}".format(summary.total_expenses) }}</strong></span>
+                                <span>Net Profit: <strong
+                                        class="{% if summary.net_profit >= 0 %}text-success{% else %}text-danger{% endif %}">{{
+                                        '-' if summary.net_profit < 0 else '' }}RM {{ "{:,.2f}"
+                                            .format(summary.net_profit|abs) }}</strong> &middot; Subsidy ({{
+                                            summary.subsidy_year }}): <strong>{{ summary.subsidy_paid_count }}/12
+                                                Paid</strong></span>
+                            </div>
+                        </td>
+                    </tr>
+                </tfoot>
+                {% endif %}
+            </table>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const reg = {{ summary.regression | tojson
+        }};
+        const canvas = document.getElementById('regressionTrendChart');
+        if (!canvas || !window.Chart) return;
+
+        new Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: reg.labels,
+                datasets: [
+                    {
+                        label: 'Actual Money In (Sales)',
+                        data: reg.sales_actual,
+                        borderColor: '#16a34a',
+                        backgroundColor: 'rgba(22, 163, 74, 0.12)',
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: 0.2,
+                        pointRadius: 4
+                    },
+                    {
+                        label: 'Sales Regression Trendline',
+                        data: reg.sales_trend,
+                        borderColor: '#15803d',
+                        borderWidth: 2,
+                        borderDash: [6, 6],
+                        fill: false,
+                        tension: 0,
+                        pointRadius: 0
+                    },
+                    {
+                        label: 'Actual Money Out (Expenses)',
+                        data: reg.expenses_actual,
+                        borderColor: '#dc2626',
+                        backgroundColor: 'rgba(220, 38, 38, 0.08)',
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: 0.2,
+                        pointRadius: 4
+                    },
+                    {
+                        label: 'Expenses Regression Trendline',
+                        data: reg.expenses_trend,
+                        borderColor: '#991b1b',
+                        borderWidth: 2,
+                        borderDash: [6, 6],
+                        fill: false,
+                        tension: 0,
+                        pointRadius: 0
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        position: 'top',
+                        labels: { usePointStyle: true, boxWidth: 8, font: { size: 12 } }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (ctx) {
+                                const val = Number(ctx.parsed.y || 0);
+                                return `${ctx.dataset.label}: RM ${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#64748b', font: { size: 12 } }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: '#f1f5f9' },
+                        ticks: {
+                            color: '#64748b',
+                            font: { size: 11 },
+                            callback: function (value) {
+                                return 'RM ' + Number(value).toLocaleString();
+                            }
+                        }
+                    }
+                }
+            }
+        });
+});
+    </script>
+    {% endblock %}

@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta
+import logging
 import secrets
 
 from flask import Response, flash, redirect, render_template, request, session, url_for
@@ -7,19 +8,26 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.route_support import *
 
-def register_routes(main):
-    def users_count(cursor):
-        cursor.execute("SELECT COUNT(*) AS count FROM tbl_user")
-        return cursor.fetchone()["count"]
+def _is_login_locked(now):
+    lock_until = session.get("login_lock_until")
+    return bool(lock_until and datetime.fromisoformat(lock_until) > now)
 
+def _record_auth_failure(now):
+    failures = int(session.get("login_failures", 0)) + 1
+    session["login_failures"] = failures
+    if failures >= LOGIN_LOCK_LIMIT:
+        session["login_lock_until"] = (
+            now + timedelta(minutes=LOGIN_LOCK_MINUTES)
+        ).isoformat()
+
+def register_routes(main):
     @main.route("/login", methods=["GET", "POST"])
     def login():
         if request.method == "POST":
             login_id = request.form.get("login_id", "").strip().lower()
             password = request.form.get("password", "")
             now = datetime.utcnow()
-            lock_until = session.get("login_lock_until")
-            if lock_until and datetime.fromisoformat(lock_until) > now:
+            if _is_login_locked(now):
                 flash("Too many failed attempts. Please try again later.", "danger")
                 return redirect(url_for("main.login"))
     
@@ -42,12 +50,7 @@ def register_routes(main):
                         user["password"], password
                     )
                     if not valid:
-                        failures = int(session.get("login_failures", 0)) + 1
-                        session["login_failures"] = failures
-                        if failures >= LOGIN_LOCK_LIMIT:
-                            session["login_lock_until"] = (
-                                now + timedelta(minutes=LOGIN_LOCK_MINUTES)
-                            ).isoformat()
+                        _record_auth_failure(now)
                         flash("Invalid username/email or password.", "danger")
                         return redirect(url_for("main.login"))
     
@@ -69,66 +72,72 @@ def register_routes(main):
         return render_template("login.html")
     
     
-    @main.route("/register", methods=["GET", "POST"])
-    def register():
-        first_account = False
-        try:
-            with db_cursor() as (_, cursor):
-                first_account = users_count(cursor) == 0
-        except Error:
-            first_account = False
-    
-        if request.method == "POST":
-            employee_name = request.form.get("full_name", "").strip()
-            username = request.form.get("username", "").strip().lower()
-            email = request.form.get("email", "").strip().lower()
-            requested_role = request.form.get("role", "manager")
-            role = requested_role
-            password = request.form.get("password", "")
-            confirm_password = request.form.get("confirm_password", "")
-    
-            if not employee_name or not username or not email or not role or not password or not confirm_password:
-                flash("Please fill in all fields.", "danger")
-                return redirect(url_for("main.register"))
-            if role not in ROLES:
-                flash("Please select a valid user role.", "danger")
-                return redirect(url_for("main.register"))
-            if not is_valid_email(email):
-                flash("Please enter a valid email address.", "danger")
-                return redirect(url_for("main.register"))
-            password_error = validate_password(password)
-            if password_error:
-                flash(password_error, "danger")
-                return redirect(url_for("main.register"))
-            if password != confirm_password:
-                flash("Passwords do not match.", "danger")
-                return redirect(url_for("main.register"))
-    
-            try:
-                with db_cursor() as (connection, cursor):
-                    cursor.execute(
-                        "SELECT user_id FROM tbl_user WHERE username = %s OR email = %s",
-                        (username, email),
-                    )
-                    if cursor.fetchone():
-                        flash("An account with this username or email already exists.", "warning")
-                        return redirect(url_for("main.register"))
-                    cursor.execute(
-                        """
-                        INSERT INTO tbl_user (employee_name, username, email, password, user_role)
-                        VALUES (%s, %s, %s, %s, %s)
-                        """,
-                        (employee_name, username, email, generate_password_hash(password), role),
-                    )
-                    connection.commit()
-            except Error:
-                flash("Could not save the account. Please check your MySQL setup.", "danger")
-                return redirect(url_for("main.register"))
-    
-            flash("Registration successful. You can now log in.", "success")
+    @main.route("/change-password", methods=["GET", "POST"])
+    def change_password():
+        if request.method != "POST":
             return redirect(url_for("main.login"))
-    
-        return render_template("register.html", first_account=first_account)
+
+        now = datetime.utcnow()
+        if _is_login_locked(now):
+            flash("Too many failed attempts. Please try again later.", "danger")
+            return redirect(url_for("main.login"))
+
+        login_id = request.form.get("login_id", "").strip().lower()
+        current_password = request.form.get("current_password", "")
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        if not login_id or not current_password or not new_password or not confirm_password:
+            flash("Please fill in all password change fields.", "danger")
+            return redirect(url_for("main.login"))
+
+        password_error = validate_password(new_password)
+        if password_error:
+            flash(password_error, "danger")
+            return redirect(url_for("main.login"))
+
+        if new_password != confirm_password:
+            flash("New passwords do not match.", "danger")
+            return redirect(url_for("main.login"))
+
+        try:
+            with db_cursor() as (connection, cursor):
+                cursor.execute(
+                    """
+                    SELECT user_id, password
+                    FROM tbl_user
+                    WHERE username = %s OR email = %s
+                    """,
+                    (login_id, login_id),
+                )
+                user = cursor.fetchone()
+                if user is None or not check_password_hash(user["password"], current_password):
+                    _record_auth_failure(now)
+                    flash("Invalid username/email or current password.", "danger")
+                    return redirect(url_for("main.login"))
+
+                cursor.execute(
+                    "UPDATE tbl_user SET password = %s WHERE user_id = %s",
+                    (generate_password_hash(new_password), user["user_id"]),
+                )
+                connection.commit()
+                session.pop("login_failures", None)
+                session.pop("login_lock_until", None)
+                logging.info(
+                    f"User {user['user_id']} performed 'change_password' on user {user['user_id']}: User changed password from login page."
+                )
+        except Error:
+            flash("Could not update password. Please check your MySQL setup.", "danger")
+            return redirect(url_for("main.login"))
+
+        flash("Password updated successfully. You can now sign in with your new password.", "success")
+        return redirect(url_for("main.login"))
+
+
+    @main.route("/register", methods=["GET", "POST"])
+    @role_required("admin")
+    def register():
+        return redirect(url_for("main.admin_users"))
     
     
     @main.route("/logout")

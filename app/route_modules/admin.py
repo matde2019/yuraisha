@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta
 import secrets
 
-from flask import Response, flash, redirect, render_template, request, session, url_for
+from flask import Response, abort, flash, redirect, render_template, request, session, url_for
 from mysql.connector import Error
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -18,6 +18,9 @@ def register_routes(main):
             try:
                 with db_cursor() as (connection, cursor):
                     if action == "create":
+                        # Enforce Admin-only: abort with 403 if somehow reached by non-admin
+                        if session.get("user_role") != "admin":
+                            abort(403)
                         employee_name = request.form.get("full_name", "").strip()
                         username = request.form.get("username", "").strip().lower()
                         email = request.form.get("email", "").strip().lower()
@@ -70,6 +73,9 @@ def register_routes(main):
                         log_audit("reset_password", "user", user_id, "Password reset by admin.")
                         flash("Password reset successfully.", "success")
                     elif action == "delete":
+                        # Enforce Admin-only: abort with 403 if somehow reached by non-admin
+                        if session.get("user_role") != "admin":
+                            abort(403)
                         if str(current_user_id()) == str(user_id):
                             raise ValueError("You cannot delete your own account.")
                         cursor.execute("DELETE FROM tbl_user WHERE user_id = %s", (user_id,))

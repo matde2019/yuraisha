@@ -7,6 +7,7 @@
     <h1 class="page-title">User Management</h1>
     <div class="top-bar-actions">
         <a class="app-btn app-btn-outline py-1 px-3" href="{{ url_for('main.dashboard') }}">Dashboard</a>
+        {% include "_overdue_bell.html" %}
         <a class="user-profile" href="{{ url_for('main.profile') }}" aria-label="Open profile">
             <div class="user-avatar">{{ session.get("user_name", "A")[0] | upper }}</div>
             <div class="user-info">
@@ -19,6 +20,7 @@
 
 <div class="row g-4 mb-4">
     <div class="col-lg-4">
+        {% if session.get("user_role") == "admin" %}
         <div class="card shadow-sm h-100">
             <div class="card-body p-4">
                 <h5 class="fw-bold mb-3">Create User</h5>
@@ -30,18 +32,40 @@
                     <label class="form-label">Username</label>
                     <input class="form-control mb-3" name="username" required>
                     <label class="form-label">Email</label>
-                    <input class="form-control mb-3" type="email" name="email" required>
+                    <input id="createEmailInput" class="form-control mb-3" type="email" name="email"
+                        value="@yuraishabright.com" required>
                     <label class="form-label">Role</label>
                     <select class="form-select mb-3" name="role" required>
                         <option value="manager">Manager</option>
                         <option value="admin">Admin</option>
                     </select>
                     <label class="form-label">Temporary Password</label>
-                    <input class="form-control mb-4" type="password" name="password" required>
+                    <div class="input-group mb-4">
+                        <input id="tempPasswordInput" class="form-control" type="text" name="password"
+                            value="Yuraisha123" autocomplete="new-password" required>
+                        <button class="btn btn-outline-secondary" type="button" id="toggleTempPasswordBtn"
+                            onclick="toggleTempPassword()">
+                            Hide
+                        </button>
+                    </div>
                     <button class="app-btn app-btn-primary w-100 border-0" type="submit">Create Account</button>
                 </form>
             </div>
         </div>
+        {% else %}
+        <div class="card shadow-sm h-100">
+            <div class="card-body p-4 d-flex align-items-center justify-content-center text-center text-muted">
+                <div>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+                        style="width:40px;height:40px;margin-bottom:12px;opacity:0.4;">
+                        <rect x="3" y="11" width="18" height="11" rx="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                    <p style="font-size:14px;">User creation is restricted to <strong>Admin</strong> accounts.</p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
     </div>
 
     <div class="col-lg-8">
@@ -63,7 +87,8 @@
                     <tr>
                         <td>
                             <div class="fw-bold">{{ user.full_name }}</div>
-                            <div class="text-muted" style="font-size: 12px;">{{ user.username }} / {{ user.email }}</div>
+                            <div class="text-muted" style="font-size: 12px;">{{ user.username }} / {{ user.email }}
+                            </div>
                         </td>
                         <td>{{ user.role|title }}</td>
                         <td>
@@ -72,20 +97,24 @@
                                 <input type="hidden" name="action" value="update">
                                 <input type="hidden" name="user_id" value="{{ user.user_id }}">
                                 <select class="form-select form-select-sm mb-2" name="role">
-                                    <option value="manager" {% if user.role == 'manager' %}selected{% endif %}>Manager</option>
-                                    <option value="admin" {% if user.role == 'admin' %}selected{% endif %}>Admin</option>
+                                    <option value="manager" {% if user.role=='manager' %}selected{% endif %}>Manager
+                                    </option>
+                                    <option value="admin" {% if user.role=='admin' %}selected{% endif %}>Admin</option>
                                 </select>
                                 <button class="btn btn-sm btn-light border" type="submit">Save</button>
                             </form>
-                            <form method="POST" action="{{ url_for('main.admin_users') }}" class="inline-admin-form mt-2">
+                            <form method="POST" action="{{ url_for('main.admin_users') }}"
+                                class="inline-admin-form mt-2">
                                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="action" value="reset_password">
                                 <input type="hidden" name="user_id" value="{{ user.user_id }}">
-                                <input class="form-control form-control-sm mb-2" type="password" name="password" placeholder="New password">
+                                <input class="form-control form-control-sm mb-2" type="text" name="password"
+                                    placeholder="New temporary password" autocomplete="new-password">
                                 <button class="btn btn-sm btn-light border" type="submit">Reset</button>
                             </form>
-                            {% if user.user_id != session.get("user_id") %}
-                            <form method="POST" action="{{ url_for('main.admin_users') }}" class="inline-admin-form mt-2" onsubmit="return confirm('Delete this user account?');">
+                            {% if user.user_id != session.get("user_id") and session.get("user_role") == "admin" %}
+                            <form method="POST" action="{{ url_for('main.admin_users') }}"
+                                class="inline-admin-form mt-2" onsubmit="return confirm('Delete this user account?');">
                                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="user_id" value="{{ user.user_id }}">
@@ -95,11 +124,41 @@
                         </td>
                     </tr>
                     {% else %}
-                    <tr><td colspan="3" class="text-center text-muted py-4">No users found.</td></tr>
+                    <tr>
+                        <td colspan="3" class="text-center text-muted py-4">No users found.</td>
+                    </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
     </div>
 </div>
+
+<script>
+    function toggleTempPassword() {
+        const input = document.getElementById('tempPasswordInput');
+        const btn = document.getElementById('toggleTempPasswordBtn');
+        if (!input || !btn) return;
+        if (input.type === 'text') {
+            input.type = 'password';
+            btn.textContent = 'Show';
+        } else {
+            input.type = 'text';
+            btn.textContent = 'Hide';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const emailInput = document.getElementById('createEmailInput');
+        if (emailInput) {
+            emailInput.addEventListener('focus', function () {
+                if (emailInput.value === '@yuraishabright.com') {
+                    setTimeout(function () {
+                        emailInput.setSelectionRange(0, 0);
+                    }, 0);
+                }
+            });
+        }
+    });
+</script>
 {% endblock %}

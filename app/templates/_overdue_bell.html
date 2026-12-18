@@ -1,0 +1,73 @@
+<div class="dropdown overdue-bell-dropdown">
+    <button class="icon-button position-relative" type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notifications">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+        <span class="overdue-bell-badge{% if not unread_alerts_count %} d-none{% endif %}" data-alert-count-badge aria-label="{{ unread_alerts_count }} unread notifications">{{ unread_alerts_count if unread_alerts_count < 100 else '99+' }}</span>
+    </button>
+    <div class="dropdown-menu dropdown-menu-end overdue-bell-menu p-0 shadow-lg">
+        <div class="overdue-bell-header d-flex justify-content-between align-items-center gap-2">
+            <div>
+                <div class="fw-bold" style="font-size: 14px;">Notifications</div>
+                <div class="text-muted" style="font-size: 12px;">
+                    <span data-bell-unread-label>{{ unread_alerts_count }} unread</span> &middot; {{ all_alerts_count }} active
+                </div>
+            </div>
+            {% if unread_alerts_count > 0 %}
+            <form method="POST" action="{{ url_for('main.alerts_mark_all_read') }}" class="m-0" data-alert-mark-all-form>
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <button type="submit" class="btn btn-sm btn-light border" style="font-size: 11px;">Mark all read</button>
+            </form>
+            {% endif %}
+        </div>
+        <div class="overdue-bell-list">
+            {% for alert in all_alerts %}
+            <div class="overdue-bell-item{% if alert.is_read %} opacity-75{% endif %}" data-alert-item="{{ alert.id }}">
+                <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="status-badge {{ alert.badge_class }}">{{ alert.category_label }}</span>
+                        {% if alert.is_read %}
+                        <span class="badge bg-secondary" data-alert-read-tag style="font-size: 10px;">Read</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="fw-bold mt-1" style="font-size: 13px;">{{ alert.title }}</div>
+                <div class="text-muted mt-1" style="font-size: 12px;">{{ alert.message }}</div>
+                <div class="mt-2 d-flex justify-content-between align-items-center flex-wrap gap-1">
+                    <a href="{{ alert.link_url }}" class="fw-semibold" style="font-size: 12px; text-decoration: none;">{{ alert.link_label }}</a>
+                    <div class="d-flex align-items-center gap-1">
+                        {% if alert.remind_data %}
+                        <button type="button"
+                                class="btn btn-sm btn-warning fw-semibold remind-client-btn"
+                                style="font-size: 11px;"
+                                data-bs-toggle="modal"
+                                data-bs-target="#remindClientModal"
+                                data-client="{{ alert.remind_data.client }}"
+                                data-tx-id="{{ alert.remind_data.tx_id }}"
+                                data-amount="{{ alert.remind_data.amount }}"
+                                data-days="{{ alert.remind_data.days }}">Remind Client</button>
+                        {% endif %}
+                        {% if not alert.is_read %}
+                        <form method="POST" action="{{ url_for('main.alert_mark_read', notification_id=alert.id) }}" class="m-0" data-alert-mark-read-form>
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="next" value="{{ request.full_path }}">
+                            <button type="submit" class="btn btn-sm btn-light border" style="font-size: 11px;">Mark read</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="p-4 text-center text-muted" style="font-size: 13px;">All caught up! No active alerts.</div>
+            {% endfor %}
+        </div>
+        <div class="overdue-bell-footer">
+            <a href="{{ url_for('main.alerts') }}">View All Notifications</a>
+            {% if overdue_sales_count > 0 %}
+            <a href="{{ url_for('main.transactions', type='sale', status='pending') }}">Overdue Sales ({{ overdue_sales_count }})</a>
+            {% endif %}
+        </div>
+    </div>
+</div>

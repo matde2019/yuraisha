@@ -2199,6 +2199,7 @@ body:not(.landing-body):not(.auth-body) {
 .icon-blue { background: #e8f2ff; color: var(--blue-800); }
 .icon-red { background: #fff1f2; color: var(--danger); }
 .icon-orange { background: #fff7ed; color: var(--warning); }
+.icon-green { background: #ecfdf5; color: #059669; }
 
 .data-table-wrapper {
     overflow: hidden;
@@ -2915,4 +2916,261 @@ textarea.form-control {
     .profile-summary-card {
         position: static;
     }
+}
+
+.subsidy-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+    gap: 12px;
+}
+
+.subsidy-pill-form {
+    margin: 0;
+}
+
+.subsidy-pill {
+    width: 100%;
+    text-align: left;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1.5px solid var(--line);
+    background: var(--white);
+    cursor: pointer;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.subsidy-pill:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+
+.subsidy-pill-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.subsidy-month-name {
+    font-weight: 700;
+    font-size: 14px;
+}
+
+.subsidy-pill-paid {
+    background: #ecfdf5;
+    border-color: #6ee7b7;
+    color: #065f46;
+}
+
+.subsidy-pill-unpaid {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #991b1b;
+}
+
+.subsidy-delay-text {
+    font-size: 11px;
+    font-weight: 700;
+    color: #dc2626;
+    line-height: 1.3;
+}
+
+[data-theme="dark"] .subsidy-pill-paid {
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #6ee7b7;
+}
+
+[data-theme="dark"] .subsidy-pill-unpaid {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.45);
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .subsidy-delay-text {
+    color: #f87171;
+}
+
+.overdue-bell-dropdown .icon-button {
+    position: relative;
+}
+
+.overdue-bell-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #ef4444;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
+}
+
+.overdue-bell-menu {
+    width: 350px;
+    max-width: 90vw;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--white);
+}
+
+.overdue-bell-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+}
+
+.overdue-bell-list {
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.overdue-bell-item {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+.overdue-bell-item:last-child {
+    border-bottom: 0;
+}
+
+.overdue-bell-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.overdue-bell-footer a {
+    text-decoration: none;
+}
+
+[data-theme="dark"] .overdue-bell-menu {
+    background: var(--white);
+    color: var(--ink);
+    border-color: var(--line);
+}
+
+/* Compact Topbar CPO Price Ticker */
+.cpo-ticker-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--white, #ffffff);
+    border: 1px solid var(--line, #e2e8f0);
+    white-space: nowrap;
+    line-height: 1;
+}
+
+.cpo-pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #16a34a;
+    flex-shrink: 0;
+    animation: cpoTickerPulse 1.8s infinite;
+}
+
+.cpo-pulse-dot.is-cached {
+    background: #d97706;
+}
+
+.cpo-pulse-dot.is-unavailable {
+    background: #94a3b8;
+    animation: none;
+}
+
+.cpo-main-text {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink, #0f172a);
+}
+
+.cpo-sub-text {
+    font-size: 11px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.cpo-sub-text.is-up {
+    color: #16a34a;
+}
+
+.cpo-sub-text.is-down {
+    color: #dc2626;
+}
+
+.cpo-refresh-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    padding: 2px;
+    color: #64748b;
+    cursor: pointer;
+    border-radius: 50%;
+}
+
+.cpo-refresh-btn:hover {
+    color: #0f172a;
+    background: rgba(15, 23, 42, 0.06);
+}
+
+@keyframes cpoTickerPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.85); }
+}
+
+@media (max-width: 1100px) {
+    .cpo-sub-text {
+        display: none;
+    }
+}
+
+.cpo-ticker-wrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.cpo-hover-card {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 1000;
+    width: 290px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(4px);
+    transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+}
+
+.cpo-ticker-wrapper:hover .cpo-hover-card,
+.cpo-ticker-wrapper:focus-within .cpo-hover-card {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
 }

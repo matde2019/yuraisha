@@ -28,6 +28,7 @@ def main():
             "users",
             "tbl_delivery_log",
             "tbl_client_transaction",
+            "tbl_subsidy_tracker",
             "tbl_material",
             "tbl_supplier",
             "tbl_user"
@@ -75,11 +76,13 @@ def main():
                 supplier_id INT,
                 material_id INT,
                 user_id INT,
-                tracking_number INT,
+                tracking_number VARCHAR(50),
                 quantity_delivered INT NOT NULL,
                 expected_arrival DATETIME,
                 actual_arrival DATETIME,
                 shipping_status VARCHAR(20),
+                movement_type VARCHAR(20) NOT NULL DEFAULT 'inbound',
+                client_name VARCHAR(100),
                 FOREIGN KEY (supplier_id) REFERENCES tbl_supplier(supplier_id) ON DELETE SET NULL,
                 FOREIGN KEY (material_id) REFERENCES tbl_material(material_id) ON DELETE CASCADE,
                 FOREIGN KEY (user_id) REFERENCES tbl_user(user_id) ON DELETE SET NULL
@@ -90,14 +93,37 @@ def main():
             CREATE TABLE tbl_client_transaction (
                 transaction_id INT AUTO_INCREMENT PRIMARY KEY,
                 user_id INT,
+                transaction_type VARCHAR(20) NOT NULL DEFAULT 'sale',
                 client_name VARCHAR(100) NOT NULL,
-                quantity_sold INT NOT NULL,
+                item_description VARCHAR(100) DEFAULT NULL,
+                quantity_sold INT NOT NULL DEFAULT 0,
+                quantity_value DECIMAL(10,2) DEFAULT NULL,
+                quantity_unit VARCHAR(30) DEFAULT NULL,
+                unit_cost DECIMAL(10,2) DEFAULT NULL,
                 oil_used_kg DECIMAL(10,2) NOT NULL DEFAULT 0.00,
                 plastic_used_units INT NOT NULL DEFAULT 0,
                 transaction_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
                 transaction_status VARCHAR(20),
                 transaction_date DATE NOT NULL,
+                due_date DATE DEFAULT NULL,
+                tracking_number VARCHAR(50) DEFAULT NULL,
+                delivery_expected_at DATETIME DEFAULT NULL,
+                delivery_actual_at DATETIME DEFAULT NULL,
+                shipping_status VARCHAR(20) DEFAULT NULL,
                 FOREIGN KEY (user_id) REFERENCES tbl_user(user_id) ON DELETE SET NULL
+            )
+        """)
+
+        cursor.execute("""
+            CREATE TABLE tbl_subsidy_tracker (
+                subsidy_id INT AUTO_INCREMENT PRIMARY KEY,
+                subsidy_year INT NOT NULL,
+                subsidy_month TINYINT NOT NULL,
+                status VARCHAR(10) NOT NULL DEFAULT 'unpaid',
+                updated_by INT DEFAULT NULL,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uq_subsidy_year_month (subsidy_year, subsidy_month),
+                FOREIGN KEY (updated_by) REFERENCES tbl_user(user_id) ON DELETE SET NULL
             )
         """)
 
@@ -113,9 +139,9 @@ def main():
         
         # Materials
         materials = [
-            ("Cooking Oil", 4500.00, 500),
-            ("17kg Empty Boxes", 1250.00, 200),
-            ("1kg Plastic Packs", 1250.00, 500)
+            ("Cooking Oil (Kg)", 4500.00, 500),
+            ("Empty Boxes", 1250.00, 200),
+            ("Plastic Packs", 1250.00, 500)
         ]
         for name, qty, low in materials:
             cursor.execute(
@@ -125,9 +151,9 @@ def main():
 
         # Suppliers
         suppliers = [
-            ("Apex Logistics", "123-456-7890", "contact@apexlogistics.com"),
-            ("Bright Supply Trading", "098-765-4321", "sales@brightsupply.com"),
-            ("Metro Packaging", "555-123-4567", "info@metropackaging.com")
+            ("FGV (Oil)", "123-456-7890", "contact@apexlogistics.com"),
+            ("Box supplier", "098-765-4321", "sales@brightsupply.com"),
+            ("plastic supplier", "555-123-4567", "info@metropackaging.com")
         ]
         for name, phone, email in suppliers:
             cursor.execute(
