@@ -3174,3 +3174,28 @@ textarea.form-control {
     visibility: visible;
     transform: translateY(0);
 }
+
+/* Admin-only always-black sidebar */
+.app-sidebar.sidebar-admin {
+    background: #000000 !important;
+    border-right-color: #222222 !important;
+    color: #ffffff !important;
+}
+
+.app-sidebar.sidebar-admin .sidebar-brand-wrapper,
+.app-sidebar.sidebar-admin .sidebar-footer {
+    border-color: #222222 !important;
+}
+
+.app-sidebar.sidebar-admin .brand-name,
+.app-sidebar.sidebar-admin .brand-subtitle,
+.app-sidebar.sidebar-admin .nav-item,
+.app-sidebar.sidebar-admin .nav-item svg,
+.app-sidebar.sidebar-admin .nav-label {
+    color: #ffffff !important;
+}
+
+.app-sidebar.sidebar-admin .nav-item:not(.active):hover {
+    background: #1f1f1f !important;
+    color: #ffffff !important;
+}

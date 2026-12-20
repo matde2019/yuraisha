@@ -19,7 +19,7 @@
 <body class="{% block body_class %}{% endblock %}">
     {% if session.get("user_id") and request.endpoint not in ['main.index', 'main.login'] %}
     <div class="app-layout">
-        <aside class="app-sidebar">
+        <aside class="app-sidebar {% if session.get('user_role') == 'admin' %}sidebar-admin{% endif %}">
             <div class="sidebar-brand-wrapper">
                 <a class="brand-lockup" href="{{ url_for('main.index') }}" aria-label="Yuraisha Bright home">
                     <span>
