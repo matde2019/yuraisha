@@ -798,6 +798,17 @@ def ensure_client_tables(cursor, connection=None):
     )
     if (cursor.fetchone() or {}).get("cnt", 0) == 0:
         cursor.execute("ALTER TABLE tbl_client ADD COLUMN deal_box_per_month INT NOT NULL DEFAULT 0 AFTER warning_threshold_pct")
+    cursor.execute(
+        """
+        SELECT COUNT(*) AS cnt
+        FROM INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'tbl_client'
+          AND COLUMN_NAME = 'cutoff_lifted_at'
+        """
+    )
+    if (cursor.fetchone() or {}).get("cnt", 0) == 0:
+        cursor.execute("ALTER TABLE tbl_client ADD COLUMN cutoff_lifted_at DATETIME NULL AFTER delayed_payment_count")
     if connection is not None:
         connection.commit()
 
