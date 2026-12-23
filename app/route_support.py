@@ -840,10 +840,18 @@ def compute_second_delay_cap(deal_boxes, monthly_boxes_ordered):
 
 
 def sync_client_cutoff_statuses(cursor, connection=None):
-    """Record newly overdue pending sales per client and set Cutoff at 3+ delays."""
+    """Record pending client sales per client and escalate 3-tier status immediately."""
     ensure_client_tables(cursor, connection)
-    overdue_sales = get_overdue_pending_sales(cursor, connection)
-    if not overdue_sales:
+    cursor.execute(
+        """
+        SELECT transaction_id, client_name
+        FROM tbl_client_transaction
+        WHERE COALESCE(transaction_type, 'sale') = 'sale'
+          AND transaction_status = 'pending'
+        """
+    )
+    pending_sales = cursor.fetchall()
+    if not pending_sales:
         return
 
     cursor.execute("SELECT client_id, client_name, delayed_payment_count, status FROM tbl_client")
@@ -858,7 +866,7 @@ def sync_client_cutoff_statuses(cursor, connection=None):
     logged_tx_ids = {row["transaction_id"] for row in cursor.fetchall()}
 
     updated = False
-    for sale in overdue_sales:
+    for sale in pending_sales:
         tx_id = sale["transaction_id"]
         if tx_id in logged_tx_ids:
             continue

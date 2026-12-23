@@ -307,6 +307,8 @@ def register_routes(main):
                         message = f"Supplier purchase recorded (Tracking: {tracking_num}). Please go to the Tracking tab to set arrival date & time."
 
                 connection.commit()
+                if transaction_type == "sale" and status == "pending":
+                    sync_client_cutoff_statuses(cursor, connection)
             log_audit(action, "transaction", entity_id, f"{message} Type: {transaction_type}, Party: {party_name}.")
             flash(message, "success")
             if action == "create":
@@ -325,6 +327,8 @@ def register_routes(main):
                 ensure_transaction_columns(cursor, connection)
                 cursor.execute("DELETE FROM tbl_client_transaction WHERE transaction_id = %s", (transaction_id,))
                 connection.commit()
+                if transaction_type == "sale" and status == "pending":
+                    sync_client_cutoff_statuses(cursor, connection)
             log_audit("delete", "transaction", transaction_id, "Deleted transaction.")
             flash("Transaction deleted.", "success")
         except Error:
