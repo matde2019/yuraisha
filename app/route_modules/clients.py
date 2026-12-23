@@ -60,15 +60,27 @@ def register_routes(main):
 
         try:
             with db_cursor() as (connection, cursor):
-                all_clients = get_clients_with_metrics(cursor, connection, search=search or None)
+                full_clients = get_clients_with_metrics(cursor, connection)
                 suppliers = get_suppliers_with_contacts(cursor, connection, search=search or None)
-                cutoff_count = sum(1 for c in all_clients if c["status"] == "cutoff")
-                warning_count = sum(1 for c in all_clients if c["is_warning"])
-                total_unpaid = sum(c["unpaid_balance"] for c in all_clients)
-                if tab == "cutoff":
-                    displayed_clients = [c for c in all_clients if c["status"] == "cutoff"]
+                cutoff_count = sum(1 for c in full_clients if c["status"] == "cutoff")
+                warning_count = sum(
+                    1
+                    for c in full_clients
+                    if c["is_warning"]
+                    or c.get("status") in ("warning_1", "limited")
+                    or int(c.get("delayed_payment_count") or 0) in (1, 2)
+                )
+                total_unpaid = sum(c["unpaid_balance"] for c in full_clients)
+                all_clients = full_clients
+                if search:
+                    s_low = search.lower()
+                    filtered_clients = [c for c in full_clients if s_low in (c.get("client_name") or "").lower()]
                 else:
-                    displayed_clients = all_clients
+                    filtered_clients = full_clients
+                if tab == "cutoff":
+                    displayed_clients = [c for c in filtered_clients if c["status"] == "cutoff"]
+                else:
+                    displayed_clients = filtered_clients
         except Error:
             flash("Could not load clients.", "danger")
 
