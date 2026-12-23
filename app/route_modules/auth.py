@@ -55,7 +55,6 @@ def register_routes(main):
                         return redirect(url_for("main.login"))
     
                     session.clear()
-                    session.permanent = bool(request.form.get("remember"))
                     session["user_id"] = user["user_id"]
                     session["user_name"] = user["employee_name"]
                     session["username"] = user["username"]
