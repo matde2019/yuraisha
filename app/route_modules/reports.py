@@ -3,7 +3,7 @@ from datetime import date, datetime
 import csv
 import io
 
-from flask import Response, flash, redirect, render_template, request, url_for
+from flask import Response, flash, redirect, render_template, request, send_file, url_for
 from mysql.connector import Error
 
 from app.route_support import *
@@ -363,35 +363,117 @@ def register_routes(main):
             end=end,
         )
     
+    @main.route("/reports/export.pdf")
     @main.route("/reports/export.csv")
     @role_required("admin", "manager")
     def reports_export():
+        from reportlab.lib import colors
+        from reportlab.lib.pagesizes import A4, landscape
+        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.lib.units import mm
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
         report_type, start, end = report_date_filters()
         try:
             title, columns, rows, summary = build_report(report_type, start, end)
         except Error:
             flash("Could not export report.", "danger")
             return redirect(url_for("main.reports"))
-    
-        output = io.StringIO()
-        writer = csv.writer(output)
-        writer.writerow([title])
-        if start or end:
-            writer.writerow(["Date Range", f"{start or 'Start'} to {end or 'Present'}"])
-        writer.writerow(columns)
-        writer.writerows(rows)
-        writer.writerow([])
-        writer.writerow(["Summary Totals"])
-        writer.writerow(["Total Client Sales (RM)", f"{summary['total_sales']:.2f}"])
-        writer.writerow(["Total Supplier Expenses (RM)", f"{summary['total_expenses']:.2f}"])
-        writer.writerow(["Net Profit (RM)", f"{summary['net_profit']:.2f}"])
-        writer.writerow([
-            f"Subsidy Status ({summary['subsidy_year']})",
-            f"{summary['subsidy_paid_count']}/12 Paid ({summary['subsidy_status_note']})",
-        ])
-        filename = f"{report_type}_report_{date.today().isoformat()}.csv"
-        return Response(
-            output.getvalue(),
-            mimetype="text/csv",
-            headers={"Content-Disposition": f"attachment; filename={filename}"},
+
+        buffer = io.BytesIO()
+        page_size = landscape(A4)
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=page_size,
+            leftMargin=14 * mm,
+            rightMargin=14 * mm,
+            topMargin=14 * mm,
+            bottomMargin=14 * mm,
+        )
+        styles = getSampleStyleSheet()
+        elements = [
+            Paragraph("<b>Yuraisha Bright Sdn. Bhd.</b>", styles["Title"]),
+            Paragraph(f"<b>{title}</b>", styles["Heading2"]),
+            Paragraph(
+                f"Generated: {datetime.now().strftime('%d %b %Y, %I:%M %p')} | "
+                f"Date Range: {start or 'Start'} to {end or 'Present'}",
+                styles["Normal"],
+            ),
+            Spacer(1, 10),
+        ]
+
+        kpi_data = [
+            [
+                "Total Client Sales (RM)",
+                "Total Supplier Expenses (RM)",
+                "Net Profit (RM)",
+                f"Subsidy Status ({summary['subsidy_year']})",
+            ],
+            [
+                f"RM {summary['total_sales']:,.2f}",
+                f"RM {summary['total_expenses']:,.2f}",
+                f"RM {summary['net_profit']:,.2f}",
+                f"{summary['subsidy_paid_count']}/12 Paid ({summary['subsidy_status_note']})",
+            ],
+        ]
+        avail_width = page_size[0] - 28 * mm
+        kpi_table = Table(kpi_data, colWidths=[avail_width / 4.0] * 4)
+        kpi_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e3a8a")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 9),
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
+                    ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#f8fafc")),
+                    ("TOPPADDING", (0, 0), (-1, -1), 6),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        elements.append(kpi_table)
+        elements.append(Spacer(1, 12))
+
+        cell_style = styles["Normal"]
+        cell_style.fontSize = 8
+        cell_style.leading = 10
+        header_style = styles["Normal"].clone("Hdr")
+        header_style.fontSize = 8.5
+        header_style.textColor = colors.white
+
+        table_data = [[Paragraph(f"<b>{col}</b>", header_style) for col in columns]]
+        for r in rows:
+            table_data.append([Paragraph(str(val if val is not None else "-"), cell_style) for val in r])
+        if not rows:
+            table_data.append([Paragraph("No records found.", cell_style)] + [""] * (len(columns) - 1))
+
+        col_width = avail_width / max(len(columns), 1)
+        data_table = Table(table_data, colWidths=[col_width] * len(columns), repeatRows=1)
+        data_table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0f172a")),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f8fafc")]),
+                    ("TOPPADDING", (0, 0), (-1, -1), 5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                ]
+            )
+        )
+        elements.append(data_table)
+
+        doc.build(elements)
+        buffer.seek(0)
+        return send_file(
+            buffer,
+            as_attachment=True,
+            download_name="Yuraisha_Bright_Report.pdf",
+            mimetype="application/pdf",
         )
