@@ -192,11 +192,45 @@ def register_routes(main):
                 cursor.execute("SELECT COUNT(*) AS count FROM tbl_material WHERE current_quantity <= low_stock_threshold")
                 totals["low_stock_count"] = cursor.fetchone()["count"]
                 
-                cursor.execute("SELECT COUNT(*) AS count FROM tbl_delivery_log")
-                totals["deliveries_mtd"] = cursor.fetchone()["count"]
-                
-                cursor.execute("SELECT COUNT(*) AS count FROM tbl_client_transaction")
-                totals["transactions_count"] = cursor.fetchone()["count"]
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) AS count
+                    FROM tbl_delivery_log
+                    WHERE MONTH(COALESCE(expected_arrival, actual_arrival)) = MONTH(CURRENT_DATE)
+                      AND YEAR(COALESCE(expected_arrival, actual_arrival)) = YEAR(CURRENT_DATE)
+                    """
+                )
+                manual_deliveries_mtd = int((cursor.fetchone() or {}).get("count") or 0)
+
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) AS count
+                    FROM tbl_client_transaction t
+                    WHERE COALESCE(t.hide_from_tracking, 0) = 0
+                      AND MONTH(COALESCE(t.delivery_expected_at, t.transaction_date)) = MONTH(CURRENT_DATE)
+                      AND YEAR(COALESCE(t.delivery_expected_at, t.transaction_date)) = YEAR(CURRENT_DATE)
+                      AND (
+                          t.tracking_number IS NULL
+                          OR t.tracking_number = ''
+                          OR NOT EXISTS (
+                              SELECT 1 FROM tbl_delivery_log d
+                              WHERE d.tracking_number = t.tracking_number
+                          )
+                      )
+                    """
+                )
+                synced_deliveries_mtd = int((cursor.fetchone() or {}).get("count") or 0)
+                totals["deliveries_mtd"] = manual_deliveries_mtd + synced_deliveries_mtd
+
+                cursor.execute(
+                    """
+                    SELECT COUNT(*) AS count
+                    FROM tbl_client_transaction
+                    WHERE MONTH(transaction_date) = MONTH(CURRENT_DATE)
+                      AND YEAR(transaction_date) = YEAR(CURRENT_DATE)
+                    """
+                )
+                totals["transactions_count"] = int((cursor.fetchone() or {}).get("count") or 0)
 
                 # Calculate overdue pending client sales for the dashboard banner
                 cursor.execute(
@@ -239,6 +273,7 @@ def register_routes(main):
     
         return render_template(
             "dashboard.html",
+            current_month_name=date.today().strftime("%B"),
             total_items=f"{totals['total_items']:,.0f}",
             low_stock_count=totals["low_stock_count"],
             deliveries_mtd=totals["deliveries_mtd"],
