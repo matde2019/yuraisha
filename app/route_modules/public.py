@@ -192,14 +192,7 @@ def register_routes(main):
                 cursor.execute("SELECT COUNT(*) AS count FROM tbl_material WHERE current_quantity <= low_stock_threshold")
                 totals["low_stock_count"] = cursor.fetchone()["count"]
                 
-                cursor.execute(
-                    """
-                    SELECT COUNT(*) AS count
-                    FROM tbl_delivery_log
-                    WHERE MONTH(expected_arrival) = MONTH(CURRENT_DATE)
-                    AND YEAR(expected_arrival) = YEAR(CURRENT_DATE)
-                    """
-                )
+                cursor.execute("SELECT COUNT(*) AS count FROM tbl_delivery_log")
                 totals["deliveries_mtd"] = cursor.fetchone()["count"]
                 
                 cursor.execute("SELECT COUNT(*) AS count FROM tbl_client_transaction")
