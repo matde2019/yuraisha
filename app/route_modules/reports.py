@@ -242,35 +242,82 @@ def register_routes(main):
                 ]
             elif report_type == "delivery":
                 title = "Delivery Log Report"
-                columns = ["Delivery ID", "Supplier", "Material", "Quantity", "Expected Arrival", "Actual Arrival", "Status"]
-                query = """
-                    SELECT d.delivery_id, s.supplier_name, m.material_name, d.quantity_delivered,
+                columns = ["Delivery ID", "Supplier / Client", "Material", "Quantity", "Expected Arrival", "Actual Arrival", "Status"]
+                query_log = """
+                    SELECT COALESCE(d.tracking_number, CONCAT('DEL-', d.delivery_id)) AS delivery_ref,
+                           COALESCE(s.supplier_name, d.client_name, '-') AS party_name,
+                           COALESCE(m.material_name, 'Finished Boxes') AS material_name,
+                           d.quantity_delivered AS quantity,
                            d.expected_arrival, d.actual_arrival, d.shipping_status
                     FROM tbl_delivery_log d
                     LEFT JOIN tbl_supplier s ON d.supplier_id = s.supplier_id
                     LEFT JOIN tbl_material m ON d.material_id = m.material_id
                     WHERE 1=1
                 """
-                params = []
+                params_log = []
                 if start:
-                    query += " AND DATE(d.expected_arrival) >= %s"
-                    params.append(start)
+                    query_log += " AND DATE(COALESCE(d.expected_arrival, d.actual_arrival)) >= %s"
+                    params_log.append(start)
                 if end:
-                    query += " AND DATE(d.expected_arrival) <= %s"
-                    params.append(end)
-                query += " ORDER BY d.expected_arrival DESC"
-                cursor.execute(query, params)
+                    query_log += " AND DATE(COALESCE(d.expected_arrival, d.actual_arrival)) <= %s"
+                    params_log.append(end)
+                cursor.execute(query_log, params_log)
+                combined = list(cursor.fetchall())
+
+                query_tx = """
+                    SELECT COALESCE(t.tracking_number, CONCAT('TRX-', t.transaction_id)) AS delivery_ref,
+                           t.client_name AS party_name,
+                           COALESCE(t.item_description, 'Finished Boxes') AS material_name,
+                           CASE WHEN COALESCE(t.transaction_type, 'sale') = 'sale' THEN t.quantity_sold ELSE t.quantity_value END AS quantity,
+                           COALESCE(t.delivery_expected_at, t.transaction_date) AS expected_arrival,
+                           COALESCE(
+                               t.delivery_actual_at,
+                               CASE WHEN COALESCE(t.shipping_status, CASE WHEN t.transaction_status = 'completed' THEN 'received' ELSE 'pending' END) = 'received'
+                                    THEN t.transaction_date ELSE NULL END
+                           ) AS actual_arrival,
+                           COALESCE(t.shipping_status, CASE WHEN t.transaction_status = 'completed' THEN 'received' ELSE 'pending' END) AS shipping_status
+                    FROM tbl_client_transaction t
+                    WHERE COALESCE(t.hide_from_tracking, 0) = 0
+                      AND (
+                          t.tracking_number IS NULL
+                          OR t.tracking_number = ''
+                          OR NOT EXISTS (
+                              SELECT 1 FROM tbl_delivery_log d WHERE d.tracking_number = t.tracking_number
+                          )
+                      )
+                """
+                params_tx = []
+                if start:
+                    query_tx += " AND DATE(COALESCE(t.delivery_expected_at, t.transaction_date)) >= %s"
+                    params_tx.append(start)
+                if end:
+                    query_tx += " AND DATE(COALESCE(t.delivery_expected_at, t.transaction_date)) <= %s"
+                    params_tx.append(end)
+                cursor.execute(query_tx, params_tx)
+                combined.extend(cursor.fetchall())
+
+                def _delivery_sort_key(r):
+                    val = r.get("expected_arrival")
+                    if val is None:
+                        return datetime.min
+                    if isinstance(val, datetime):
+                        return val
+                    if isinstance(val, date):
+                        return datetime.combine(val, datetime.min.time())
+                    return datetime.min
+
+                combined.sort(key=_delivery_sort_key, reverse=True)
                 rows = [
                     [
-                        row["delivery_id"],
-                        row["supplier_name"],
+                        row["delivery_ref"],
+                        row["party_name"],
                         row["material_name"],
-                        row["quantity_delivered"],
+                        row["quantity"],
                         row["expected_arrival"],
                         row["actual_arrival"],
                         row["shipping_status"],
                     ]
-                    for row in cursor.fetchall()
+                    for row in combined
                 ]
             elif report_type == "subsidy":
                 title = f"Government Subsidy Report ({summary['subsidy_year']})"
