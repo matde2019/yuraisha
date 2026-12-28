@@ -151,7 +151,8 @@ def register_routes(main):
             report_type = "inventory"
         start = request.args.get("start", "").strip()
         end = request.args.get("end", "").strip()
-        return report_type, start, end
+        status = request.args.get("status", "").strip().lower()
+        return report_type, start, end, status
 
     def compute_report_summary(cursor, connection, start="", end=""):
         ensure_transaction_columns(cursor, connection)
@@ -212,7 +213,7 @@ def register_routes(main):
             "regression": regression,
         }
     
-    def build_report(report_type, start="", end=""):
+    def build_report(report_type, start="", end="", status=""):
         rows = []
         columns = []
         title = ""
@@ -306,6 +307,12 @@ def register_routes(main):
                         return datetime.combine(val, datetime.min.time())
                     return datetime.min
 
+                if status in {"received", "delayed", "pending"}:
+                    combined = [
+                        r for r in combined
+                        if str(r.get("shipping_status") or "").strip().lower() == status
+                    ]
+
                 combined.sort(key=_delivery_sort_key, reverse=True)
                 rows = [
                     [
@@ -360,6 +367,9 @@ def register_routes(main):
                 if end:
                     query += " AND t.transaction_date <= %s"
                     params.append(end)
+                if status in {"completed", "pending"}:
+                    query += " AND LOWER(t.transaction_status) = %s"
+                    params.append(status)
                 query += " ORDER BY t.transaction_date DESC, t.transaction_id DESC"
                 cursor.execute(query, params)
                 rows = []
@@ -390,13 +400,13 @@ def register_routes(main):
     @main.route("/reports")
     @role_required("admin", "manager")
     def reports():
-        report_type, start, end = report_date_filters()
+        report_type, start, end, status = report_date_filters()
         title = "Report"
         columns = []
         rows = []
         summary = _default_summary()
         try:
-            title, columns, rows, summary = build_report(report_type, start, end)
+            title, columns, rows, summary = build_report(report_type, start, end, status)
         except Error:
             flash("Could not generate report.", "danger")
         return render_template(
@@ -408,6 +418,7 @@ def register_routes(main):
             summary=summary,
             start=start,
             end=end,
+            status=status,
         )
     
     @main.route("/reports/export.pdf")
@@ -420,9 +431,9 @@ def register_routes(main):
         from reportlab.lib.units import mm
         from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-        report_type, start, end = report_date_filters()
+        report_type, start, end, status = report_date_filters()
         try:
-            title, columns, rows, summary = build_report(report_type, start, end)
+            title, columns, rows, summary = build_report(report_type, start, end, status)
         except Error:
             flash("Could not export report.", "danger")
             return redirect(url_for("main.reports"))
