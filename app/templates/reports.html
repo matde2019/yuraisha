@@ -100,7 +100,7 @@
     <div class="col-md-6 col-xl-3">
         <div class="stat-card">
             <div class="stat-title">Total Supplier Expenses</div>
-            <div class="stat-value text-danger">RM {{ "{:,.2f}".format(summary.total_expenses) }}</div>
+            <div class="stat-value text-warning">RM {{ "{:,.2f}".format(summary.total_expenses) }}</div>
             <div class="text-muted" style="font-size: 12px;">{{ summary.purchase_count }} supplier purchases</div>
             <div class="stat-icon icon-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     stroke-width="2">
@@ -265,7 +265,7 @@
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
                                 <span><strong>Summary Totals:</strong> Total Client Sales <strong
                                         class="text-success">RM {{ "{:,.2f}".format(summary.total_sales) }}</strong>
-                                    &middot; Total Supplier Expenses <strong class="text-danger">RM {{
+                                    &middot; Total Supplier Expenses <strong class="text-warning">RM {{
                                         "{:,.2f}".format(summary.total_expenses) }}</strong></span>
                                 <span>Net Profit: <strong
                                         class="{% if summary.net_profit >= 0 %}text-success{% else %}text-danger{% endif %}">{{
