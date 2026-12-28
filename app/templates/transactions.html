@@ -50,6 +50,7 @@
             <div class="stat-title">Total Sales</div>
             <div class="stat-value text-success">RM {{ total_sales }}</div>
             <div class="text-muted" style="font-size: 13px;">{{ sales_count }} sales</div>
+            <div class="mt-2"><span class="bg-light px-2 py-1 rounded text-muted" style="font-size: 11px; font-weight: 600;">Data for {{ current_month_name }} only</span></div>
             <div class="stat-icon icon-green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     stroke-width="2">
                     <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
@@ -63,6 +64,7 @@
             <div class="stat-value text-warning">RM {{ total_to_claim }}</div>
             <div class="text-muted" style="font-size: 13px;">{{ pending_invoices }} pending client {{ 'sale' if
                 pending_invoices == 1 else 'sales' }}</div>
+            <div class="mt-2"><span class="bg-light px-2 py-1 rounded text-muted" style="font-size: 11px; font-weight: 600;">Data for {{ current_month_name }} only</span></div>
             <div class="stat-icon icon-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     stroke-width="2">
                     <circle cx="12" cy="12" r="10"></circle>
@@ -75,6 +77,7 @@
             <div class="stat-title">Total Company Debt (RM)</div>
             <div class="stat-value text-danger">RM {{ total_company_debt }}</div>
             <div class="text-muted" style="font-size: 13px;">Pending supplier purchases</div>
+            <div class="mt-2"><span class="bg-light px-2 py-1 rounded text-muted" style="font-size: 11px; font-weight: 600;">Data for {{ current_month_name }} only</span></div>
             <div class="stat-icon icon-orange"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     stroke-width="2">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -90,6 +93,7 @@
             <div class="stat-value {% if net_balance_raw >= 0 %}text-success{% else %}text-danger{% endif %}">{{
                 net_balance }}</div>
             <div class="text-muted" style="font-size: 13px;">Total Sales &minus; Total Expenses</div>
+            <div class="mt-2"><span class="bg-light px-2 py-1 rounded text-muted" style="font-size: 11px; font-weight: 600;">Data for {{ current_month_name }} only</span></div>
             <div class="stat-icon icon-blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     stroke-width="2">
                     <rect x="2" y="4" width="20" height="16" rx="2"></rect>

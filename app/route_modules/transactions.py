@@ -49,6 +49,8 @@ def register_routes(main):
                         COALESCE(SUM(CASE WHEN COALESCE(transaction_type, 'sale') = 'sale' THEN 1 ELSE 0 END), 0) AS sales_count,
                         COALESCE(SUM(CASE WHEN COALESCE(transaction_type, 'sale') = 'purchase' THEN 1 ELSE 0 END), 0) AS purchase_count
                     FROM tbl_client_transaction
+                    WHERE MONTH(transaction_date) = MONTH(CURRENT_DATE)
+                      AND YEAR(transaction_date) = YEAR(CURRENT_DATE)
                     """
                 )
                 summary = cursor.fetchone() or {}
@@ -95,6 +97,7 @@ def register_routes(main):
 
         return render_template(
             "transactions.html",
+            current_month_name=date.today().strftime("%B"),
             transactions=txs,
             clients=clients,
             total_sales=f"{total_sales:,.2f}",
