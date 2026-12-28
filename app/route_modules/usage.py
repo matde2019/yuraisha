@@ -116,6 +116,9 @@ def compute_usage_context(cursor, form_data=None, is_post=False):
 
             result = {
                 "estimated_output": f"{estimated_output:,}",
+                "max_boxes_from_oil": f"{est_by_oil:,}",
+                "days_remaining": f"{(avail_oil / 8500.0):.1f}",
+                "full_days": int(avail_oil // 8500),
                 "oil_used": f"{oil_used:,.0f}",
                 "package_used": f"{pkg_used:,}",
                 "boxes_used": f"{box_used:,}",
