@@ -214,7 +214,7 @@ def register_routes(main):
         return redirect(url_for("main.payments"))
 
     @main.route("/payments/receipts/verify/<int:receipt_id>", methods=["POST"])
-    @role_required("admin", "manager")
+    @role_required("admin")
     def payments_verify_receipt(receipt_id):
         try:
             with db_cursor() as (connection, cursor):
