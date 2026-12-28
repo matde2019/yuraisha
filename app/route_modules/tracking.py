@@ -193,7 +193,7 @@ def register_routes(main):
                 # Fetch Outbound Client Transactions & Outbound Delivery Logs
                 if movement_type in ["", "outbound"]:
                     query_log = """
-                        SELECT d.delivery_id as id, 'outbound' as movement_type, 'Finished Boxes' as material_name, d.client_name as party_name, u.employee_name,
+                        SELECT d.delivery_id as id, 'outbound' as movement_type, 'Complete product' as material_name, d.client_name as party_name, u.employee_name,
                                d.tracking_number, d.quantity_delivered as quantity, 'boxes' as quantity_unit,
                                d.expected_arrival as expected_date, d.actual_arrival as actual_date, d.shipping_status as status,
                                NULL as supplier_id, NULL as material_id, FALSE as is_transaction
@@ -212,7 +212,7 @@ def register_routes(main):
                     deliveries.extend(cursor.fetchall())
 
                     query_tx = """
-                        SELECT t.transaction_id as id, 'outbound' as movement_type, 'Finished Boxes' as material_name, t.client_name as party_name, u.employee_name,
+                        SELECT t.transaction_id as id, 'outbound' as movement_type, 'Complete product' as material_name, t.client_name as party_name, u.employee_name,
                                t.tracking_number as tracking_number, t.quantity_sold as quantity, 'boxes' as quantity_unit,
                                COALESCE(t.delivery_expected_at, t.transaction_date) as expected_date,
                                COALESCE(t.delivery_actual_at, CASE WHEN COALESCE(t.shipping_status, 'pending') = 'received' THEN t.transaction_date ELSE NULL END) as actual_date,
