@@ -31,8 +31,7 @@ def _build_cashflow_datasets(cursor, today):
                COALESCE(SUM(CASE WHEN COALESCE(transaction_type, 'sale') = 'sale' THEN transaction_amount ELSE 0 END), 0) AS money_in,
                COALESCE(SUM(CASE WHEN transaction_type = 'purchase' THEN transaction_amount ELSE 0 END), 0) AS money_out
         FROM tbl_client_transaction
-        WHERE transaction_status = 'completed'
-          AND DATE(transaction_date) BETWEEN %s AND %s
+        WHERE DATE(transaction_date) BETWEEN %s AND %s
         GROUP BY DATE(transaction_date)
         """,
         (week_start, week_end),
@@ -58,8 +57,7 @@ def _build_cashflow_datasets(cursor, today):
                COALESCE(SUM(CASE WHEN COALESCE(transaction_type, 'sale') = 'sale' THEN transaction_amount ELSE 0 END), 0) AS money_in,
                COALESCE(SUM(CASE WHEN transaction_type = 'purchase' THEN transaction_amount ELSE 0 END), 0) AS money_out
         FROM tbl_client_transaction
-        WHERE transaction_status = 'completed'
-          AND YEAR(transaction_date) = %s
+        WHERE YEAR(DATE(transaction_date)) = %s
           AND MONTH(transaction_date) = %s
         GROUP BY DAY(transaction_date)
         """,
@@ -83,8 +81,7 @@ def _build_cashflow_datasets(cursor, today):
                COALESCE(SUM(CASE WHEN COALESCE(transaction_type, 'sale') = 'sale' THEN transaction_amount ELSE 0 END), 0) AS money_in,
                COALESCE(SUM(CASE WHEN transaction_type = 'purchase' THEN transaction_amount ELSE 0 END), 0) AS money_out
         FROM tbl_client_transaction
-        WHERE transaction_status = 'completed'
-          AND YEAR(transaction_date) = %s
+        WHERE YEAR(DATE(transaction_date)) = %s
         GROUP BY MONTH(transaction_date)
         """,
         (today.year,),
