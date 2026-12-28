@@ -199,7 +199,7 @@
                                 onclick="openReceiptPreview('{{ url_for('static', filename=r.receipt_file_path) }}', '{{ r.receipt_file_name|e }}', 'TRX-{{ r.transaction_id }}')">
                                 Preview
                             </button>
-                            {% if session.get("user_role") in ("admin", "manager") and (not r.is_verified or
+                            {% if session.get("user_role") == "admin" and (not r.is_verified or
                             r.transaction_status != 'completed') %}
                             <form method="POST"
                                 action="{{ url_for('main.payments_verify_receipt', receipt_id=r.receipt_id) }}"
