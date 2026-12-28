@@ -1071,11 +1071,22 @@ def ensure_payment_tables(cursor, connection=None):
             account_name VARCHAR(150) NOT NULL DEFAULT '',
             account_number VARCHAR(60) NOT NULL DEFAULT '',
             qr_image_path VARCHAR(255) NOT NULL DEFAULT '',
+            qr_image_data LONGBLOB NULL,
+            qr_image_mime VARCHAR(100) NULL,
             updated_by INT NULL,
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         )
         """
     )
+    cursor.execute("SHOW COLUMNS FROM tbl_company_payment_info")
+    pay_cols = {
+        (row["Field"] if isinstance(row, dict) else row[0])
+        for row in cursor.fetchall()
+    }
+    if "qr_image_data" not in pay_cols:
+        cursor.execute("ALTER TABLE tbl_company_payment_info ADD COLUMN qr_image_data LONGBLOB NULL AFTER qr_image_path")
+    if "qr_image_mime" not in pay_cols:
+        cursor.execute("ALTER TABLE tbl_company_payment_info ADD COLUMN qr_image_mime VARCHAR(100) NULL AFTER qr_image_data")
     cursor.execute(
         """
         CREATE TABLE IF NOT EXISTS tbl_payment_receipt (

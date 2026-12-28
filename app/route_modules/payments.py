@@ -1,8 +1,9 @@
+import io
 import os
 import uuid
 from datetime import date
 
-from flask import current_app, flash, redirect, render_template, request, url_for
+from flask import abort, current_app, flash, redirect, render_template, request, send_file, url_for
 from mysql.connector import Error
 from werkzeug.utils import secure_filename
 
@@ -126,26 +127,41 @@ def register_routes(main):
                 raise ValueError("Bank Name, Account Name, and Account Number are required.")
 
             qr_file = request.files.get("qr_image")
-            new_qr_path, _ = _save_uploaded_file(qr_file, "payment", ALLOWED_QR_EXTENSIONS)
+            qr_bytes = None
+            qr_mime = None
+            if qr_file and qr_file.filename:
+                ext = qr_file.filename.rsplit(".", 1)[-1].lower() if "." in qr_file.filename else ""
+                if ext not in ALLOWED_QR_EXTENSIONS:
+                    allowed_str = ", ".join(sorted(ALLOWED_QR_EXTENSIONS)).upper()
+                    raise ValueError(f"Invalid file type. Allowed formats: {allowed_str}.")
+                qr_bytes = qr_file.read()
+                qr_mime = qr_file.mimetype or f"image/{'jpeg' if ext == 'jpg' else ext}"
 
             with db_cursor() as (connection, cursor):
                 ensure_payment_tables(cursor, connection)
-                cursor.execute("SELECT qr_image_path FROM tbl_company_payment_info WHERE id = 1")
+                cursor.execute(
+                    "SELECT qr_image_path, qr_image_data, qr_image_mime FROM tbl_company_payment_info WHERE id = 1"
+                )
                 existing = cursor.fetchone()
-                qr_path = new_qr_path or (existing["qr_image_path"] if existing else "")
+                qr_path = existing["qr_image_path"] if existing else ""
+                final_qr_data = qr_bytes if qr_bytes is not None else (existing["qr_image_data"] if existing else None)
+                final_qr_mime = qr_mime if qr_mime is not None else (existing["qr_image_mime"] if existing else None)
 
                 cursor.execute(
                     """
-                    INSERT INTO tbl_company_payment_info (id, bank_name, account_name, account_number, qr_image_path, updated_by)
-                    VALUES (1, %s, %s, %s, %s, %s)
+                    INSERT INTO tbl_company_payment_info
+                        (id, bank_name, account_name, account_number, qr_image_path, qr_image_data, qr_image_mime, updated_by)
+                    VALUES (1, %s, %s, %s, %s, %s, %s, %s)
                     ON DUPLICATE KEY UPDATE
                         bank_name = VALUES(bank_name),
                         account_name = VALUES(account_name),
                         account_number = VALUES(account_number),
                         qr_image_path = VALUES(qr_image_path),
+                        qr_image_data = VALUES(qr_image_data),
+                        qr_image_mime = VALUES(qr_image_mime),
                         updated_by = VALUES(updated_by)
                     """,
-                    (bank_name, account_name, account_number, qr_path, current_user_id()),
+                    (bank_name, account_name, account_number, qr_path, final_qr_data, final_qr_mime, current_user_id()),
                 )
                 connection.commit()
 
@@ -153,6 +169,44 @@ def register_routes(main):
             flash("Company payment QR & bank details updated.", "success")
         except (ValueError, Error) as exc:
             flash(str(exc), "danger")
+        return redirect(url_for("main.payments"))
+
+    @main.route("/payments/company-qr")
+    @login_required
+    def payments_company_qr():
+        try:
+            with db_cursor() as (connection, cursor):
+                ensure_payment_tables(cursor, connection)
+                cursor.execute("SELECT qr_image_data, qr_image_mime FROM tbl_company_payment_info WHERE id = 1")
+                row = cursor.fetchone()
+                if row and row.get("qr_image_data"):
+                    return send_file(
+                        io.BytesIO(row["qr_image_data"]),
+                        mimetype=row.get("qr_image_mime") or "image/png",
+                    )
+        except Error:
+            pass
+        abort(404)
+
+    @main.route("/payments/company-qr/remove", methods=["POST"])
+    @role_required("admin")
+    def payments_remove_company_qr():
+        try:
+            with db_cursor() as (connection, cursor):
+                ensure_payment_tables(cursor, connection)
+                cursor.execute(
+                    """
+                    UPDATE tbl_company_payment_info
+                    SET qr_image_path = '', qr_image_data = NULL, qr_image_mime = NULL, updated_by = %s
+                    WHERE id = 1
+                    """,
+                    (current_user_id(),),
+                )
+                connection.commit()
+            log_audit("delete", "company_payment_qr", 1, "Removed company payment QR code")
+            flash("Company payment QR code removed.", "success")
+        except Error:
+            flash("Could not remove company payment QR code.", "danger")
         return redirect(url_for("main.payments"))
 
     @main.route("/payments/receipts/upload", methods=["POST"])

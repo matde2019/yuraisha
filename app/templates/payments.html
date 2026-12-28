@@ -48,8 +48,8 @@
 
                 <div class="text-center p-3 mb-3 rounded"
                     style="background: var(--bg-subtle, #f8fafc); border: 1px dashed #cbd5e1;">
-                    {% if company_info.qr_image_path %}
-                    <img src="{{ url_for('static', filename=company_info.qr_image_path) }}"
+                    {% if company_info.qr_image_data or company_info.qr_image_path %}
+                    <img src="{{ url_for('main.payments_company_qr') }}"
                         alt="Company Payment QR Code" class="img-fluid rounded"
                         style="max-height: 210px; object-fit: contain;">
                     {% else %}
@@ -76,11 +76,20 @@
                 </div>
 
                 <div class="mt-auto d-flex gap-2 flex-wrap">
-                    {% if company_info.qr_image_path %}
-                    <a href="{{ url_for('static', filename=company_info.qr_image_path) }}"
+                    {% if company_info.qr_image_data or company_info.qr_image_path %}
+                    <a href="{{ url_for('main.payments_company_qr') }}"
                         download="Yuraisha-Bright-Payment-QR" class="btn btn-sm btn-primary fw-semibold flex-fill">
                         Download QR
                     </a>
+                    {% if session.get("user_role") == "admin" %}
+                    <form method="POST"
+                          action="{{ url_for('main.payments_remove_company_qr') }}"
+                          class="m-0"
+                          onsubmit="return confirm('Are you sure you want to remove the company payment QR code?');">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger fw-semibold">Remove QR</button>
+                    </form>
+                    {% endif %}
                     {% endif %}
                     <button type="button" id="copyPaymentDetailsBtn"
                         class="btn btn-sm btn-outline-secondary fw-semibold flex-fill" onclick="copyPaymentDetails()">
