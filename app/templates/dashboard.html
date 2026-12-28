@@ -123,16 +123,33 @@
         </div>
     </div>
 
-    <!-- Row 2, Left: Total Inventory Items -->
+   <!-- Row 2, Left: Total Inventory Items -->
     <div class="col-md-6">
         <div class="stat-card h-100">
             <div class="stat-title">Total Inventory Items</div>
-            <div class="stat-value">{{ total_items }}</div>
+            <div class="row g-2 my-2" style="padding-right: 48px;">
+                {% for item in chart_rows %}
+                <div class="col-4">
+                    <div class="p-2 rounded text-center" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                        <div class="text-muted text-truncate" style="font-size: 11px; font-weight: 600;" title="{{ item.category }}">
+                            {{ item.category }}
+                        </div>
+                        <div class="fw-bold" style="font-size: 18px; color: #0f172a; line-height: 1.3;">
+                            {{ "{:,.0f}".format(item.total or 0) }}
+                        </div>
+                    </div>
+                </div>
+                {% else %}
+                <div class="col-12">
+                    <div class="stat-value">{{ total_items }}</div>
+                </div>
+                {% endfor %}
+            </div>
             <div class="text-success" style="font-size: 12px; font-weight: 600;"><svg viewBox="0 0 24 24" fill="none"
                     stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;">
                     <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
                     <polyline points="17 6 23 6 23 12"></polyline>
-                </svg> Real-time value</div>
+                </svg> Real-time stock breakdown</div>
             <div class="stat-icon icon-blue">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                     style="width: 24px; height: 24px;">
